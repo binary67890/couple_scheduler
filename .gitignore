@@ -1,0 +1,39 @@
+# 의존성 패키지 (npm install로 생성되는 폴더)
+node_modules/
+
+# 빌드 결과물 (배포용 변환 파일)
+dist/
+dist-ssr/
+*.local
+
+# 환경 변수 및 비밀 정보 (절대 GitHub에 업로드 금지)
+.env
+.env.*
+!.env.example
+
+# 데이터베이스 백업 및 실제 일정 덤프 파일 (기획서 11.4 보안 원칙)
+*.sql
+*.dump
+*.bak
+backup/
+!supabase/migrations/*.sql
+
+# Supabase 로컬 임시 파일
+.supabase/
+
+# 테스트 및 커버리지 결과물
+coverage/
+playwright-report/
+test-results/
+
+# 운영체제 및 에디터 설정 파일
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+
+# 로그 파일
+logs/
+*.log
+npm-debug.log*
