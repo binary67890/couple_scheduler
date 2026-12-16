@@ -1,0 +1,12 @@
+import { Link } from 'react-router'
+
+export default function HomePage() {
+  return (
+    <>
+      <h1>우리약속</h1>
+      <p>두 사람이 함께 일정을 만들고 각자 완료를 확인하는 공동 일정 서비스입니다.</p>
+      <Link to="/events">우리 일정 보기</Link>
+      <Link to="/login">로그인 안내</Link>
+    </>
+  )
+}
