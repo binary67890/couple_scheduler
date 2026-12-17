@@ -156,3 +156,7 @@ main p {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.event-memo {
+  white-space: pre-wrap;
+}
