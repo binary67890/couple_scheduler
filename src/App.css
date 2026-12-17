@@ -160,3 +160,230 @@ main p {
 .event-memo {
   white-space: pre-wrap;
 }
+
+.calendar-toolbar, .calendar-actions, .calendar-return {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.calendar-toolbar :is(h1, h2) {
+  margin: 0;
+}
+
+.calendar {
+  margin-top: var(--space-lg);
+  container-type: inline-size;
+}
+
+.calendar button, .all-events summary {
+  min-height: var(--button-min-height);
+  padding: var(--space-sm);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+  color: var(--color-primary);
+  background: var(--color-surface);
+  font: inherit;
+  cursor: pointer;
+}
+
+.calendar button:hover:not(:disabled), .calendar-return, .all-events summary:hover {
+  background: var(--color-completed-bg);
+}
+
+.calendar button:disabled {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+.calendar-key, .month-grid button span {
+  font-size: var(--font-size-caption);
+}
+
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.weekday {
+  padding-block: var(--space-sm);
+  font-weight: bold;
+}
+
+.month-grid button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-inline: 0;
+  min-width: 0;
+  min-height: 5rem;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.month-grid button span {
+  max-width: 100%;
+}
+
+.month-grid button[aria-current] strong {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.month-grid button[aria-pressed="true"] {
+  color: var(--color-surface);
+  background: var(--color-primary);
+  box-shadow: inset 0 0 0 2px var(--color-surface);
+  border-color: var(--color-primary);
+}
+
+.month-grid button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--color-text);
+}
+
+.month-grid button:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.calendar-return, .all-events {
+  margin-top: var(--space-md);
+}
+
+.calendar-return {
+  padding: var(--space-sm);
+  border-radius: var(--radius-button);
+}
+
+.all-events summary {
+  font-weight: bold;
+}
+
+
+.calendar-views {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.calendar-views small {
+  display: block;
+  font-size: var(--font-size-caption);
+}
+
+.calendar-views [aria-pressed="true"] {
+  background: var(--color-accent);
+  color: var(--color-text);
+  border-color: var(--color-primary);
+  font-weight: bold;
+}
+
+.day-weekday {
+  display: none;
+}
+
+/* 일곱 열에 글자가 들어가지 않으면 같은 버튼을 요일이 있는 목록으로 표시한다. */
+@container (width < 18rem) {
+  .calendar-views {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .month-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .month-grid > span {
+    display: none;
+  }
+
+  .month-grid button {
+    flex-flow: row wrap;
+    gap: var(--space-sm);
+    min-height: var(--button-min-height);
+    padding: var(--space-sm);
+    text-align: left;
+  }
+
+  .month-grid strong {
+    margin-right: auto;
+  }
+
+  .day-weekday {
+    display: inline;
+  }
+}
+
+.week-days, .week-days ul {
+  display: grid;
+  gap: var(--space-sm);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.week-days section {
+  display: grid;
+  gap: var(--space-md);
+  align-items: center;
+  padding-block: var(--space-md);
+  border-top: 1px solid var(--color-border);
+}
+
+.week-days h3, .week-days p {
+  margin: 0;
+  font-size: var(--font-size-body);
+}
+
+.week-days button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  width: 100%;
+  padding: var(--space-md);
+  font-size: var(--font-size-caption);
+  text-align: left;
+}
+
+.week-days strong {
+  font-size: var(--font-size-body);
+}
+
+.week-days button span:last-child {
+  flex-basis: 100%;
+  font-weight: normal;
+}
+
+.week-days button[aria-pressed="true"] {
+  color: var(--color-surface);
+  background: var(--color-primary);
+}
+
+.week-days button[aria-pressed="true"]:hover:not(:disabled) {
+  background: var(--color-text);
+}
+
+.week-days li span {
+  display: inline-block;
+  padding-inline: var(--space-sm);
+  border-radius: var(--radius-button);
+  background: var(--color-completed-bg);
+  color: var(--color-primary);
+  font-size: var(--font-size-caption);
+}
+
+.week-days li p {
+  font-size: var(--font-size-caption);
+}
+
+@container (min-width: 36rem) {
+  .week-days section {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+}
