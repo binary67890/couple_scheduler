@@ -1,31 +1,123 @@
-/* 시제품용 임시 기본 스타일 */
+:root {
+  --color-primary: #416B58;
+  --color-background: #F7F4EB;
+  --color-accent: #B9CDBB;
+  --color-text: #283D32;
+
+  /* 시제품 보조 색상 */
+  --color-surface: #FFFFFF;
+  --color-border: #D5DDD2;
+  --color-warning: #8A622C;
+  --color-danger: #A34444;
+  --color-completed-bg: #E5EEE3;
+  --color-disabled-bg: #E3E5DF;
+  --color-disabled-text: #60665F;
+  --color-focus: var(--color-primary);
+
+  --font-size-brand: 1.75rem;
+  --font-size-page-title: 1.5rem;
+  --font-size-event-title: 1.25rem;
+  --font-size-body: 1.0625rem;
+  --font-size-caption: 0.9375rem;
+  --line-height-base: 1.6;
+
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2rem;
+  --radius-card: 16px;
+  --radius-button: 12px;
+  --button-min-height: 48px;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
-  line-height: 1.6;
-  color: #252525;
-  background: white;
+  font-family: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic",
+    system-ui, sans-serif;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-base);
+  color: var(--color-text);
+  background: var(--color-background);
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
 
+h1 {
+  font-size: var(--font-size-page-title);
+}
+
+h2 {
+  font-size: var(--font-size-event-title);
+  margin-top: var(--space-xl);
+}
+
 a {
+  min-height: var(--button-min-height);
   display: inline-block;
-  padding: 0.65rem 0;
-  color: inherit;
+  max-width: 100%;
+  padding-block: var(--space-sm);
+  color: var(--color-primary);
   text-underline-offset: 0.25em;
 }
 
 :focus-visible {
-  outline: 3px solid currentColor;
+  outline: 3px solid var(--color-focus);
   outline-offset: 3px;
 }
 
-h1 {
-  font-size: clamp(1.5rem, 5vw, 2rem);
+.card {
+  padding: var(--space-md);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
 }
 
-h2 {
-  font-size: 1.2rem;
-  margin-top: 2rem;
+.button-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--button-min-height);
+  max-width: 100%;
+  padding: var(--space-sm) var(--space-md);
+  border: 0;
+  border-radius: var(--radius-button);
+  background: var(--color-primary);
+  color: var(--color-surface);
+  font: inherit;
+  font-weight: bold;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button-primary:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.button-primary:disabled {
+  background: var(--color-disabled-bg);
+  color: var(--color-disabled-text);
+  cursor: not-allowed;
+}
+
+/* 입력 영역의 필수 경계는 장식용 구분선보다 선명하게 표시합니다. */
+.text-field {
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-sm);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
