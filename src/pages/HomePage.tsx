@@ -8,7 +8,6 @@ export default function HomePage() {
       <p>두 사람이 함께 일정을 만들고 각자 완료를 확인하는 공동 일정 서비스입니다.</p>
       <div className="home-actions">
         <Link className="button-primary" to="/events">우리 일정 보기</Link>
-        <Link to="/login">로그인 안내</Link>
       </div>
     </>
   )

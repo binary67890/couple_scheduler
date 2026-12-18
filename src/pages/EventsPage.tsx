@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import EventLoadState from '../components/EventLoadState'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import MultiMonthCalendar from '../components/MultiMonthCalendar'
 import { calendarSearch, readCalendarSearch } from '../features/calendar/calendarSearch'
@@ -13,11 +14,15 @@ import {
 } from '../features/calendar/calendarRange'
 import { getDateSummary } from '../features/calendar/calendarSummary'
 import { seoulDate } from '../lib/date'
-import { getMockEventList } from '../mocks/eventData'
+import { useCalendarData } from '../features/events/useCalendarData'
 
 export default function EventsPage() {
+  const { data, refresh, loading, empty } = useCalendarData()
   const [params, setParams] = useSearchParams()
-  const calendar = readCalendarSearch(params)
+  const calendar = useMemo(() => readCalendarSearch(params), [params])
+  const selectedDate = calendar?.selectedDate
+  const selected = useMemo(() => data && selectedDate
+    ? getDateSummary(data.items, selectedDate) : null, [data, selectedDate])
   function setCalendar(next: CalendarState) {
     setParams(calendarSearch(next), { replace: true })
   }
@@ -37,17 +42,7 @@ export default function EventsPage() {
     return <Navigate replace to={calendarSearch(initialCalendarState())} />
   }
 
-  const data = getMockEventList()
-  if (data.status !== 'connected') {
-    return (
-      <>
-        <h1>우리 일정</h1>
-        <EmptyState message={data.status === 'unconnected'
-          ? '아직 연결된 부부 공간이 없어요.'
-          : '일정 정보를 불러올 수 없어요.'} />
-      </>
-    )
-  }
+  if (!data || !selected) return <EventLoadState loading={loading} onRetry={refresh} />
 
   const Calendar = {
     week: WeekCalendar, month: MonthCalendar, quarter: MultiMonthCalendar, year: MultiMonthCalendar,
@@ -55,15 +50,18 @@ export default function EventsPage() {
   const viewLabel = { week: '주간', month: '월간', quarter: '분기', year: '연간' }[calendar.view]
   const unit = { week: '주', month: '달', quarter: '분기', year: '해' }[calendar.view]
   const detailSearch = calendarSearch(calendar)
-  const selected = getDateSummary(data.items, calendar.selectedDate)
   const [year, month, day] = calendar.selectedDate.split('-').map(Number)
   const dateLabel = `${year}년 ${month}월 ${day}일`
 
   return (
     <>
       <h1>우리 일정</h1>
-      <p>{data.viewer}의 예시 일정입니다. 실제 일정은 저장되지 않습니다.</p>
-      <Link to="new">일정 등록 화면 보기</Link>
+      <Link className="button-primary" to={'new' + detailSearch}>우리 일정 만들기</Link>
+      {data.pending.length > 0 && <>
+        <h2>취소 요청 중</h2>
+        <EventList items={data.pending} memberNames={data.memberNames} detailSearch={detailSearch} emptyMessage="" />
+      </>}
+      {empty && <EmptyState message="다음 약속을 함께 만들어 볼까요?" />}
       <section ref={calendarSection} tabIndex={-1} className="calendar" aria-label={viewLabel + ' 달력'}>
         <CalendarToolbar
           calendar={calendar}

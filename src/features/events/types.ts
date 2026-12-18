@@ -27,6 +27,7 @@ export interface EventInput {
 export interface ScheduleEvent extends EventInput {
   id: EventId
   spaceId: SpaceId
+  request?: { id: string, requestedBy: UserId, reason: string | null } | null
   status: EventStatus
   version: number
   createdBy: UserId

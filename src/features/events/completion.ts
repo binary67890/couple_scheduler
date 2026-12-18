@@ -22,7 +22,7 @@ export function getCompletionSummary(
 
   const confirmed = new Set(
     confirmations
-      .filter(row => row.eventId === event.id && row.eventVersion === event.version &&
+      .filter(row => event.status !== 'cancelled' && row.eventId === event.id && row.eventVersion === event.version &&
         ids.has(row.userId))
       .map(row => row.userId),
   )
