@@ -28,7 +28,7 @@
 | 스타일 | 기존 CSS 기반, 반응형 UI |
 | 백엔드 | Supabase PostgreSQL, Auth, RLS, 필요한 DB 함수 |
 | 버전 관리 | Git, GitHub, 기능별 브랜치 및 PR |
-| 배포 | Vercel 우선 검토 (미확정) |
+| 배포 | [Vercel 배포본](https://couple-scheduler-neon.vercel.app/) |
 | AI 협업 | ChatGPT: 기획·학습, Codex: 구현·검증 보조 |
 
 기존 프로젝트를 유지하고 실제 설치 버전 및 실행 상태를 먼저 확인한다.
@@ -88,7 +88,7 @@
 | `/settings` | 기본 설정 (범위 확정 후) |
 | `*` | Not Found |
 
-로그인 후 `/connect`에 접근할 수 있고 공간 연결 후 일정 관련 경로가 열린다. 설정은 미구현이며 배포 환경의 직접 접속과 새로고침 검증은 남아 있다.
+로그인 후 `/connect`에 접근할 수 있고 공간 연결 후 일정 관련 경로가 열린다. 설정은 미구현이다. 배포 환경의 직접 접속과 새로고침은 [검수 계획 17장](test-plan.md)에서 확인했다.
 
 ## 5. 구조와 컴포넌트
 
@@ -191,11 +191,11 @@ Codex 검증은 단계별로 57개, 54개, 60개를 통과했다. 개발자 직�
 |---|---|---|
 | SPA 구조와 라우팅 | 구현 | React 19, pages·components·features·lib 분리. `App.tsx`에 홈 포함 9개 경로와 별도 Not Found, 공통 레이아웃·메뉴, 목록과 상세가 있다. |
 | props 기반 재사용 8개 이상 | 충족 | 두 곳 이상에서 쓰는 CalendarDayButton, EventCard, EventList, EventForm, EventDateTime, EventConfirmations, EventState, EventLoadState, EmptyState를 확인했다. |
-| Supabase CRUD | 구현·원격 API 검증 | 등록·목록·상세·수정·휴지통 이동·복원을 검증했다. 삭제는 ADR-003·004에 따라 상태를 변경한다. 채점 기준상 soft delete 인정 여부는 확인이 필요하다. |
+| Supabase CRUD | 구현·원격 API 및 배포 화면 검증 | 등록·목록·상세·수정·휴지통 이동·복원을 검증했다. 삭제는 ADR-003·004에 따라 상태를 변경한다. 채점 기준상 soft delete 인정 여부는 확인이 필요하다. |
 | 입력과 오류 | 구현·로컬 검증 | EventForm의 controlled input, 제목·메모·기간 검증, 제출 잠금, 실패와 버전 충돌 시 입력 유지를 확인했다. |
 | 데이터 조회 및 변경 | 구현 | useCalendarData와 useEventMutation을 사용한다. EventLoadState가 로딩·오류·재시도를 담당하며 EmptyState가 빈 목록을 안내한다. |
 | 이벤트와 렌더링 3개 이상 | 검증 | 날짜 선택 → 선택일 목록 변경, 잘못된 종료 시각 입력 → 오류 표시, 두 번째 확인 → 완료 기록 표시, 실제 수정 → 확인 초기화를 확인했다. |
-| 제출 자료 | 일부 완료 | [공개 GitHub 저장소](https://github.com/binary67890/couple_scheduler)와 README의 실행 방법·기술 스택·환경변수 안내를 확인했다. 외부 접속 URL과 배포 후 검증이 남았다. |
+| 제출 자료 | 일부 완료 | [공개 GitHub 저장소](https://github.com/binary67890/couple_scheduler)와 README의 실행 방법·기술 스택·환경변수 안내를 확인했다. README에 배포 URL과 검증 결과를 기록했다. 평가자 접근 준비와 제출이 남았다. |
 
 ### 보너스 과제
 
@@ -205,8 +205,9 @@ Codex 검증은 단계별로 57개, 54개, 60개를 통과했다. 개발자 직�
 
 ### 남은 검수
 
-- [ ] 외부 배포와 제출 URL 확정, 평가자 접근 및 테스트 계정 준비
-- [ ] 배포 환경에서 직접 URL·새로고침·CRUD 및 계정 전환 검증
+- [x] Vercel 배포와 직접 URL·새로고침·CRUD 검증
+- [ ] 평가자용 가상 계정 준비와 URL 제출
+- [ ] 배포 환경의 같은 브라우저에서 계정 전환 후 캐시 분리 검증
 - [ ] 평가자의 soft delete 인정 여부 확인
 - [ ] 실제 스마트폰 두 대에서 초대부터 복원까지 검증하고 접근성·운영 전 검수 완료
 
@@ -225,7 +226,7 @@ Codex 검증은 단계별로 57개, 54개, 60개를 통과했다. 개발자 직�
 ## 11. 확정 전 확인 사항
 
 - soft delete 평가 인정 여부
-- 배포 서비스 및 평가자 접속 방법
+- 평가자 접속 방법
 - 개인별 별칭·색상·인사말
 - 미션용 테스트 계정 및 공간 준비 방식
 

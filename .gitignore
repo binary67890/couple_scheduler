@@ -13,6 +13,7 @@ dist-ssr/
 
 # 데이터베이스 백업 및 실제 일정 덤프 파일 (기획서 11.4 보안 원칙)
 *.sql
+!supabase/manual/release_empty_space.sql
 *.dump
 *.bak
 backup/

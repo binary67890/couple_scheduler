@@ -8,7 +8,7 @@
 
 [GitHub 저장소](https://github.com/binary67890/couple_scheduler) · [코디세이 미션 점검표](docs/mission-plan.md#mission-review) · [검증 이력](docs/test-plan.md#verification-34)
 
-코디세이 본 과정 2차 미션용 React SPA다. React 19, TypeScript, Vite, React Router, CSS와 Supabase Auth·PostgreSQL·RLS를 사용한다. 핵심 기능과 보너스 3개를 구현했다. 외부 접속 URL 제출, 배포 환경 검증과 실제 스마트폰 두 대의 통합 검증은 남아 있다.
+코디세이 본 과정 2차 미션용 React SPA다. React 19, TypeScript, Vite, React Router, CSS와 Supabase Auth·PostgreSQL·RLS를 사용한다. 핵심 기능과 보너스 3개를 구현했다. Vercel 배포 환경에서 핵심 흐름을 검증했다. 실제 스마트폰 두 대의 통합 검증은 미완료다.
 
 | 요청서 | 변경 사항과 검증 범위 |
 |---|---|
@@ -19,9 +19,13 @@
 
 `/events`의 주간·월간·분기·연간 보기는 같은 원본을 사용한다. 여러 날 일정은 해당 날짜마다 표시하며 기간 집계에는 한 번만 포함한다. 상세에서 돌아오면 보기와 조회 기간, 선택일을 URL에서 복원한다. 이전 달력과 화면 검증 결과는 [검수 계획 6~9장](docs/test-plan.md)에 있다.
 
-## 외부 배포 준비
+## 외부 배포
 
-[Vercel 배포 안내](docs/vercel.md)에서 GitHub 연결, 빌드 설정, Supabase 환경변수와 인증 URL을 확인한다. 루트의 `vercel.json`은 직접 URL로 접속해도 React Router가 경로를 처리하도록 한다. 실제 배포와 배포 도메인 검증은 남아 있다.
+[우리약속 배포 사이트](https://couple-scheduler-neon.vercel.app/) · 가상 계정 전용 시제품으로 공개 회원가입은 차단되어 있다.
+
+가상 계정 4개로 두 부부 공간을 연결하고 일정 등록·조회·수정, 공동 완료, 취소 합의, 휴지통 이동과 복원을 확인했다. 비로그인 접근과 다른 공간의 조회·변경은 차단됐다. [검수 계획 17장](docs/test-plan.md)과 [미션 점검표](docs/mission-plan.md)에 검증 범위와 남은 항목을 기록했다.
+
+[Vercel 배포 안내](docs/vercel.md)에서 GitHub 연결, 빌드 설정, Supabase 환경변수와 인증 URL을 확인한다. 루트의 `vercel.json`은 직접 URL로 접속해도 React Router가 경로를 처리하도록 한다.
 
 ## 로컬 실행
 
@@ -69,7 +73,7 @@ bash tests/database.test.sh
 
 1. 서버는 로그인한 사용자의 활성 공간과 일정 버전을 검사한다. 이전 버전으로 제출한 수정은 거부하고 화면에 입력값을 유지한다.
 2. 두 사람에게 동등한 권한을 부여하고 각자 자신의 완료만 확인한다. 실제 변경 시 버전을 올려 확인을 초기화하고 동일 내용은 유지한다. 현재 버전에서 둘 다 확인한 활성 일정만 휴지통으로 옮길 수 있다. 복원 시 확인을 유지한다. 상대방의 별도 동의는 필요하지 않다(ADR-004 A안).
-3. 배포 후에는 상세 URL 직접 접근과 새로고침, 로그인부터 복원까지 가상 계정으로 재검증하고 외부 접속 URL을 제출한다.
+3. 평가자용 가상 계정과 접속 방법을 준비하고 배포 URL을 제출한다. 휴지통 방식의 삭제가 과제 기준에 부합하는지는 평가자 확인이 필요하다.
 4. 전체 변경 이력, PWA, 운영 준비 및 전체 검수는 미션과 구분한다. 실제 사용은 별도 승인을 받는다.
 
 ## 이용 범위와 개인정보 보호

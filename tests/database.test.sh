@@ -13,8 +13,8 @@ sql >/dev/null <<'SQL'
 create role anon;
 create role authenticated;
 create schema auth;
-create table auth.users(id uuid primary key);
-insert into auth.users select md5(i::text)::uuid from generate_series(1,6) i;
+create table auth.users(id uuid primary key,email text unique,email_confirmed_at timestamptz,deleted_at timestamptz,is_sso_user boolean default false);
+insert into auth.users(id,email,email_confirmed_at) select md5(i::text)::uuid,i||'@example.invalid',now() from generate_series(1,6) i;
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
 $$;
@@ -30,15 +30,22 @@ begin
   end;
   raise exception 'unexpected success: %', command;
 end $$;
+select 1/(to_regprocedure('public.issue_invite(uuid,timestamptz)') is null)::int;
 set role anon;
+select check_denied($$select issue_invite('2@example.invalid')$$);
 select check_denied('select * from events'),check_denied('select create_space()');
 set role authenticated;
 select set_config('request.jwt.claim.sub',md5('1'),false);
 select create_space() as s \gset
 select check_denied('select create_space()');
-select issue_invite(md5('2')::uuid,now()+interval '1 hour') as link \gset
-select issue_invite(md5('3')::uuid,now()+interval '1 hour') as extra \gset
-select issue_invite(md5('4')::uuid,now()+interval '1 hour') as expired \gset
+select check_denied('select email from auth.users');
+select check_denied($$select issue_invite('invalid')$$);
+select issue_invite('missing@example.invalid') as dummy \gset
+select issue_invite('1@example.invalid') as self_token \gset
+select 1/(:'dummy'::uuid <> :'self_token'::uuid)::int;
+select issue_invite(' 2@EXAMPLE.INVALID ') as link \gset
+select issue_invite('3@example.invalid') as extra \gset
+select issue_invite('4@example.invalid') as expired \gset
 select save_event('test',null,true,'2026-01-01','2026-01-02',null,null) as e \gset
 select set_confirmation(:'e',1,true),set_confirmation(:'e',1,true);
 select 1/(jsonb_array_length(calendar_data()->'events')=1)::int;
@@ -46,6 +53,7 @@ select check_denied('select * from invitations'),check_denied('delete from event
   check_denied('update events set status=''trashed'''),check_denied('update space_members set is_active=false');
 select check_denied($$select save_event(' ',null,true,'2026-01-01','2026-01-01',null,null)$$);
 reset role;
+select 1/(count(*)=3 and bool_and(expires_at-created_at=interval '24 hours'))::int from invitations;
 update invitations set created_at=now()-interval '2 days', expires_at=now()-interval '1 day' where recipient=md5('4')::uuid;
 set role authenticated;
 select set_config('request.jwt.claim.sub',md5('4'),false);
@@ -53,7 +61,7 @@ select check_denied(format('select respond_invite(%L,true)',:'expired'));
 select check_denied(format('select respond_invite(%L)',:'link'));
 select check_denied(format('select respond_invite(%L,true)',:'link'));
 select create_space();
-select issue_invite(md5('5')::uuid,now()+interval '1 hour') as reject \gset
+select issue_invite('5@example.invalid') as reject \gset
 select 1/(jsonb_array_length(calendar_data()->'events')=0)::int;
 select 1/((select count(*)=0 from events) and (select count(*)=0 from event_completion)
  and (select count(*)=0 from event_confirmations) and (select count(*)=0 from event_audit_logs)
@@ -65,6 +73,7 @@ select set_config('request.jwt.claim.sub',md5('5'),false);
 select respond_invite(:'reject',false);
 select check_denied(format('select respond_invite(%L,true)',:'reject'));
 select set_config('request.jwt.claim.sub',md5('2'),false);
+select check_denied(format('select respond_invite(%L)',:'dummy'));
 select 1/(respond_invite(:'link')=:'s' and my_space() is null)::int;
 select respond_invite(:'link',true);
 select set_confirmation(:'e',1,true);
@@ -98,7 +107,7 @@ create table public.test_links as select null::integer as n, null::uuid as token
 grant select, insert on test_links to authenticated;
 set role authenticated;
 select set_config('request.jwt.claim.sub',md5('4'),false);
-insert into test_links select i,issue_invite(md5(i::text)::uuid,now()+interval '1 hour')
+insert into test_links select i,issue_invite(i||'@example.invalid')
   from generate_series(5,6) i;
 SQL
 race() {
@@ -186,4 +195,30 @@ select set_config('request.jwt.claim.sub',md5('4'),false);
 select 1/((select (e.status='trashed' and c.complete) or (e.status='active' and not c.complete)
  from events e join event_completion c using(id) where status<>'cancelled'))::int;
 SQL
+# 별도 승인용 수동 절차도 가상 DB에서만 실행한다.
+{
+  cat <<'SQL'
+insert into auth.users(id,email,email_confirmed_at)
+  select md5(i::text)::uuid,i||'@example.invalid',now() from generate_series(7,8) i;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub',md5('7'),true);
+select create_space() as kept \gset
+select issue_invite('8@example.invalid') as join_link \gset
+select set_config('request.jwt.claim.sub',md5('8'),true);
+select create_space() as empty_id \gset
+select check_denied(format('select respond_invite(%L,true)',:'join_link'));
+reset role;
+select set_config('trial.member_id',md5('8'),true),set_config('trial.empty_space',:'empty_id',true);
+SQL
+  cat supabase/manual/release_empty_space.sql
+  cat <<'SQL'
+select 1/(count(*)=1)::int from space_members where space_id=:'empty_id' and not is_active;
+set local role authenticated;
+select 1/(my_space() is null)::int;
+select respond_invite(:'join_link',true);
+select 1/(my_space()=:'kept')::int;
+commit;
+SQL
+} | sql >/dev/null
 echo 'Database checks passed'
