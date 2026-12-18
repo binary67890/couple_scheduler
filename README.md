@@ -19,6 +19,10 @@
 
 `/events`의 주간·월간·분기·연간 보기는 같은 원본을 사용한다. 여러 날 일정은 해당 날짜마다 표시하며 기간 집계에는 한 번만 포함한다. 상세에서 돌아오면 보기와 조회 기간, 선택일을 URL에서 복원한다. 이전 달력과 화면 검증 결과는 [검수 계획 6~9장](docs/test-plan.md)에 있다.
 
+## 외부 배포 준비
+
+[Vercel 배포 안내](docs/vercel.md)에서 GitHub 연결, 빌드 설정, Supabase 환경변수와 인증 URL을 확인한다. 루트의 `vercel.json`은 직접 URL로 접속해도 React Router가 경로를 처리하도록 한다. 실제 배포와 배포 도메인 검증은 남아 있다.
+
 ## 로컬 실행
 
 저장소를 복제한 뒤 `package.json`과 `package-lock.json`이 있는 루트에서 Node.js와 npm을 사용한다. `.env.example`을 `.env.local`로 복사하고 가상 테스트 프로젝트의 URL과 Publishable Key를 입력한다. 기존 로컬 파일은 덮어쓰지 않는다. `VITE_SUPABASE_URL`과 `VITE_SUPABASE_PUBLISHABLE_KEY`만 연결에 사용한다. [DB 준비 안내](docs/supabase.md)에서 적용 이력을 먼저 확인한다. 기존 프로젝트에는 두 마이그레이션 모두 적용돼 있다.
