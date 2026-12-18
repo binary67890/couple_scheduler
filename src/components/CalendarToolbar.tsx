@@ -24,34 +24,34 @@ function availablePeriod(calculate: () => CalendarState) {
 export default function CalendarToolbar({ calendar, onChange, onToday }: CalendarToolbarProps) {
   const previous = availablePeriod(() => moveCalendarPeriod(calendar, 'previous'))
   const next = availablePeriod(() => moveCalendarPeriod(calendar, 'next'))
-  const alternative = availablePeriod(() => {
-    const target = changeCalendarView(calendar, calendar.view === 'month' ? 'week' : 'month')
-    // 선택일은 유효해도 전환할 주나 달의 양 끝이 지원 범위를 벗어날 수 있다.
-    getCalendarRange(target.view, target.referenceDate)
-    return target
-  })
+  const options = views.map(([view, label]) => ({
+    view, label,
+    target: availablePeriod(() => {
+      const target = changeCalendarView(calendar, view)
+      getCalendarRange(view, target.referenceDate)
+      return target
+    }),
+  }))
   const unit = { week: '주', month: '달', quarter: '분기', year: '해' }[calendar.view]
 
   return (
     <>
       <div className="calendar-views" role="group" aria-label="달력 보기">
-        {views.map(([view, label]) => {
-          const planned = view === 'quarter' || view === 'year'
+        {options.map(({ view, label, target }) => {
           const active = calendar.view === view
-          const unavailable = !planned && !active && !alternative
+          const unavailable = !target
           return (
             <button
               key={view}
               type="button"
-              disabled={planned || unavailable}
+              disabled={unavailable}
               aria-describedby={unavailable ? 'period-limit' : undefined}
               aria-pressed={active}
               onClick={() => {
-                if (alternative?.view === view) onChange(alternative)
+                if (!active && target) onChange(target)
               }}
             >
               {label}
-              {planned && <small> (예정)</small>}
             </button>
           )
         })}
@@ -78,7 +78,7 @@ export default function CalendarToolbar({ calendar, onChange, onToday }: Calenda
           </button>
         </div>
       </div>
-      {(!previous || !next || !alternative) && (
+      {(!previous || !next || options.some(option => !option.target)) && (
         <p id="period-limit">지원하는 날짜 범위를 벗어나는 기간은 볼 수 없어요.</p>
       )}
     </>

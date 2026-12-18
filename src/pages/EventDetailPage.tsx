@@ -1,4 +1,5 @@
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
+import { calendarSearch, readCalendarSearch } from '../features/calendar/calendarSearch'
 import EmptyState from '../components/EmptyState'
 import EventConfirmations from '../components/EventConfirmations'
 import EventDateTime from '../components/EventDateTime'
@@ -6,6 +7,8 @@ import { getMockEventDetail } from '../mocks/eventData'
 
 export default function EventDetailPage() {
   const { id } = useParams()
+  const [params] = useSearchParams()
+  const calendar = readCalendarSearch(params)
   const data = getMockEventDetail(id)
 
   return (
@@ -27,7 +30,7 @@ export default function EventDetailPage() {
       ) : (
         <EmptyState message="일정을 찾을 수 없어요." />
       )}
-      <Link to="/events">일정 목록으로 돌아가기</Link>
+      <Link to={'/events' + (calendar ? calendarSearch(calendar) : '')}>일정 목록으로 돌아가기</Link>
     </>
   )
 }

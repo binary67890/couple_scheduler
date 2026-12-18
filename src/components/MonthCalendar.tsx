@@ -6,7 +6,7 @@ import type { CalendarState } from '../features/calendar/types'
 import type { LocalDate } from '../lib/date'
 import type { EventCardProps } from './EventCard'
 
-interface MonthCalendarProps {
+export interface MonthCalendarProps {
   calendar: CalendarState
   today: LocalDate
   items: readonly Pick<EventCardProps, 'event' | 'completion'>[]

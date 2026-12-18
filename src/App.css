@@ -272,9 +272,19 @@ main p {
   margin-bottom: var(--space-md);
 }
 
-.calendar-views small {
-  display: block;
-  font-size: var(--font-size-caption);
+.calendar-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-lg) var(--space-md);
+}
+
+.calendar-months h3 {
+  margin: 0;
+  color: var(--color-primary);
+}
+
+.calendar-months .month-grid button {
+  min-height: var(--button-min-height);
 }
 
 .calendar-views [aria-pressed="true"] {
