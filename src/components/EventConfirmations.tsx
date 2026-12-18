@@ -19,6 +19,14 @@ export default function EventConfirmations({ completion, memberNames }: EventCon
       userId.trim() && name && !memberNames.has(name) && !internalName.test(name),
     )
 
+  if (members.length === 1 && members[0].name === '나') {
+    return (
+      <>
+        <ConfirmationBadge name="나" confirmed={members[0].confirmed} />
+        <p>상대방이 연결되면 함께 확인할 수 있어요.</p>
+      </>
+    )
+  }
   if (!canDisplay) return <p>확인 정보를 표시할 수 없어요.</p>
 
   return (
