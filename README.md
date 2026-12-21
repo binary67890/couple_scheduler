@@ -1,12 +1,53 @@
 # 우리약속
 
+**운영 사이트** [https://couple-scheduler-neon.vercel.app/](https://couple-scheduler-neon.vercel.app/) · 사전 등록한 가상 계정으로 사용하는 미션 시제품이다. 공개 회원가입은 꺼져 있다.
+
+[CRUD 증빙 10장](#crud-증빙) · [FAIL 9개 항목별 근거](#사전평가-대조표) · [핵심 개념과 코드 18개](#과제-목표-달성-및-핵심-구현-설명) · [개발 성찰](#개발-과정에서의-성찰-및-향후-발전-방향)
+
 > 함께 약속하고, 함께 실천하고, 함께 기억하는 우리
 
 우리약속은 부부가 함께 약속하고 실천하며, 함께 살아온 시간을 기억하고 서로에게 감사하도록 돕는 서비스이다. 따뜻한 정원(Warm Garden)의 디자인 가치는 따뜻함, 동등함, 편안함이다.
 
+## CRUD 증빙
+
+2026년 12월 21일에 제공된 테스트 화면이다. [10 운영 홈](docs/screenshots/10-production-home.png)과 [09 운영 일정 상세](docs/screenshots/09-production-event-detail.png)의 주소창에서 배포 도메인을 확인할 수 있다. 개인 북마크와 일정 식별자는 가렸다.
+
+| 동작 | 증빙 이미지 | 화면에서 확인할 내용 |
+|---|---|---|
+| C · 등록 | [01 모바일 등록 폼](docs/screenshots/01-mobile-event-form.jpg) | 제목·시작과 종료 시각·메모 입력 및 일정 저장 버튼 |
+| R · 조회 | [02 모바일 상세](docs/screenshots/02-mobile-event-detail.jpg) · [03 PC 목록](docs/screenshots/03-desktop-event-list.png) | 같은 제목과 시간, 두 사람의 확인 대기 상태 |
+| U · 수정 | [04 PC 수정 폼](docs/screenshots/04-desktop-edit-form.png) · [05 모바일 상세](docs/screenshots/05-mobile-updated-detail.jpg) | 수정한 제목과 메모, 오후 8시 30분으로 바뀐 종료 시각 |
+| D · 휴지통 이동 | [06 휴지통](docs/screenshots/06-mobile-trash.jpg) | 이동한 사람과 시각, 보관된 일정과 두 사람의 확인 완료 표시 |
+| 복원 관련 상태 | [07 빈 휴지통](docs/screenshots/07-mobile-empty-trash.jpg) · [08 공동 완료 상세](docs/screenshots/08-desktop-completed-detail.png) | 빈 목록과 다시 휴지통으로 이동할 수 있는 공동 완료 일정 |
+
+<details>
+<summary>등록 · 조회 · 수정 · 휴지통 화면 미리 보기</summary>
+
+<img src="docs/screenshots/01-mobile-event-form.jpg" width="22%" alt="등록 폼과 일정 저장 버튼"> <img src="docs/screenshots/02-mobile-event-detail.jpg" width="22%" alt="수정 전 일정 상세"> <img src="docs/screenshots/05-mobile-updated-detail.jpg" width="22%" alt="수정한 제목과 종료 시각"> <img src="docs/screenshots/06-mobile-trash.jpg" width="22%" alt="휴지통에 보관된 공동 완료 일정">
+
+</details>
+
+**증빙의 한계** — 01과 02의 제목이 달라 같은 일정의 저장 직후 화면인지는 확인할 수 없다. 07과 08에도 복원 버튼을 누르는 장면은 없다. [기존 배포 검수 기록](docs/test-plan.md?plain=1#L305-L316)과 [복원 근거 및 한계](docs/review-42.md#evidence-45)를 함께 확인할 수 있다.
+
+## 사전평가 대조표
+
+2026년 12월 21일 10:51:49 평가에서 16개 중 7개가 통과했다. 아래는 당시 FAIL 9개 항목을 직접 검토할 수 있도록 정리한 근거다. 보완 후의 점수는 아직 확인하지 않았다.
+
+| 번호 | 평가 항목 | 실제 구현과 설명 |
+|---|---|---|
+| #2 | 삭제 동작과 결과 화면 | [일정 상세의 이동 버튼](src/components/EventActions.tsx#L38-L43) · [휴지통과 복원 처리](#휴지통-이동과-복원) |
+| #5 | 배포 주소와 CRUD 증거 | [우리약속 배포 사이트](https://couple-scheduler-neon.vercel.app/) · [화면 10장과 증빙 한계](#crud-증빙) |
+| #6 | 커스텀 훅 분리 이유 | [조회 훅](src/hooks/useCalendarData.ts#L33-L71)과 [변경 훅](src/hooks/useEventMutation.ts#L11-L39)을 분리해 [재조회가 저장을 반복하지 않도록 한 이유](#훅의-책임과-실행-시점) |
+| #9 | 공통 상태 UI | [EventLoadState](src/components/EventLoadState.tsx#L9-L14) · [다섯 페이지의 사용처와 빈 상태 처리](#공통-상태-ui-사용처) |
+| #10 | 조회 책임을 한곳에 둔 이유 | [응답의 사용자·공간·순서 확인](src/hooks/useCalendarData.ts#L45-L65) · [페이지마다 같은 검사를 반복하지 않는 방법](#훅의-책임과-실행-시점) |
+| #11 | Props와 State | [EventForm](src/components/EventForm.tsx#L9-L18) · [부모가 전달한 원본과 폼이 관리하는 편집값](#입력과-제출) |
+| #12 | useEffect 실행 조건 | [요청 시작과 정리](src/hooks/useCalendarData.ts#L45-L65) · [첫 실행과 네 가지 의존성](#훅의-책임과-실행-시점) |
+| #15 | 라우팅과 렌더링 | [App.tsx의 경로](src/App.tsx#L31-L39) · [일정 등록과 공동 완료의 화면 변화](#라우팅부터-재렌더링까지) |
+| #16 | 기술 선택과 연동 과정 | [Supabase 클라이언트](src/lib/supabase.ts#L1-L12) · [선택 이유와 동시 요청 충돌 해결](#supabase와-삭제-정책) |
+
 ## 현재 구현 상태
 
-[과제 목표 달성 및 핵심 구현 설명](#과제-목표-달성-및-핵심-구현-설명) · [사전평가 16개 항목 대조표와 배포 화면 증거](docs/review-42.md)
+[12월 19일 사전평가 16개 항목 대조표와 배포 화면 증거](docs/review-42.md)
 
 [GitHub 저장소](https://github.com/binary67890/couple_scheduler) · [코디세이 미션 점검표](docs/mission-plan.md#mission-review) · [검증 이력](docs/test-plan.md#verification-34)
 
@@ -28,18 +69,6 @@
 가상 계정 4개로 두 부부 공간을 연결하고 일정 등록·조회·수정, 공동 완료, 취소 합의, 휴지통 이동과 복원을 확인했다. 비로그인 접근과 다른 공간의 조회·변경은 차단됐다. [검수 계획 17장](docs/test-plan.md)과 [미션 점검표](docs/mission-plan.md)에 검증 범위와 남은 항목을 기록했다.
 
 [Vercel 배포 안내](docs/vercel.md)에서 GitHub 연결, 빌드 설정, Supabase 환경변수와 인증 URL을 확인한다. 루트의 `vercel.json`은 직접 URL로 접속해도 React Router가 경로를 처리하도록 한다.
-
-### 배포 화면 검증 자료 · 사전평가 #5
-
-[운영 홈 캡처](docs/screenshots/10-production-home.png)와 [일정 상세 캡처](docs/screenshots/09-production-event-detail.png)에서 배포 주소 `couple-scheduler-neon.vercel.app`을 확인할 수 있다. 개인 북마크와 일정 식별자를 가렸다.
-
-| 확인할 내용 | 2026년 12월 21일 테스트 화면 |
-|---|---|
-| 등록 입력과 조회 | [등록 폼](docs/screenshots/01-mobile-event-form.jpg) · [선택일 목록](docs/screenshots/03-desktop-event-list.png) · [상세](docs/screenshots/02-mobile-event-detail.jpg) |
-| 수정 내용 비교 | [PC 수정 폼](docs/screenshots/04-desktop-edit-form.png) · [모바일 상세](docs/screenshots/05-mobile-updated-detail.jpg) |
-| 휴지통과 공동 완료 | [이동 결과](docs/screenshots/06-mobile-trash.jpg) · [빈 휴지통](docs/screenshots/07-mobile-empty-trash.jpg) · [공동 완료 상세](docs/screenshots/08-desktop-completed-detail.png) |
-
-사진은 복원 전후로 볼 수 있는 상태를 보여 준다. 같은 일정의 복원 동작은 [검증 근거와 한계](docs/review-42.md#evidence-45)에서 이전 배포 검수와 격리 DB 테스트를 구분해 설명한다.
 
 [스마트폰 로그인·비밀번호 복구와 실사용 전 점검](docs/mobile-access.md)
 
@@ -316,6 +345,29 @@ export function useCalendarData({ refreshOnFocus = true } = {}) {
 
 예를 들어 모든 일정을 휴지통으로 옮기면 활성 일정은 0건이다. [휴지통](src/pages/TrashPage.tsx)은 `data.trash.length`를 따로 확인하므로 보관 중인 약속을 계속 보여 준다.
 
+### 휴지통 이동과 복원
+
+1. **상세에서 이동 요청** — [EventDetailPage](src/pages/EventDetailPage.tsx#L41-L42)가 [EventActions](src/components/EventActions.tsx#L29-L45)에 일정과 완료 상태를 넘긴다. 현재 버전에 두 사람 모두 확인한 활성 일정에서 ‘휴지통으로 이동’을 누르고 확인하면 `trash` 요청을 보낸다.
+2. **서버에서 Soft Delete 처리** — [useEventMutation](src/hooks/useEventMutation.ts#L11-L20)이 일정 ID와 버전을 `event_action`에 보낸다. [서버 함수](supabase/migrations/20261218020000_event_lifecycle.sql#L62-L77)는 소속 공간과 버전을 확인하고 일정 행을 잠근 뒤 공동 완료를 다시 검사한다. 조건이 맞으면 상태를 `trashed`로 바꾸고 이동 기록을 남긴다.
+3. **결과 표시** — [요청 성공 후 재조회](src/components/EventActions.tsx#L20-L25)하면 [useCalendarData](src/hooks/useCalendarData.ts#L23-L30)가 보관된 일정을 분류한다. [TrashPage](src/pages/TrashPage.tsx#L17-L25)는 해당 일정을 카드와 복원 버튼으로 보여 준다.
+4. **복원** — [휴지통 목록](src/pages/TrashPage.tsx#L22-L25)이나 [상세](src/components/EventActions.tsx#L78-L79)에서 ‘복원하기’를 누르면 [변경 훅](src/hooks/useEventMutation.ts#L13-L16)이 [restore_event](supabase/migrations/20261218000100_couple.sql#L204-L212)를 호출한다. 서버는 같은 공간·버전의 휴지통 일정을 `active`로 되돌리고 이동자와 이동 시각을 비운다. 두 사람의 확인은 유지된다.
+
+**평가자 확인 사항** — [미션 계획](docs/mission-plan.md?plain=1#L51)에 따라 삭제는 복구 가능한 Soft Delete로 구현했다. 과제의 삭제 요건으로 인정되는지 확인이 필요하다. 영구 삭제는 제공하지 않는다.
+
+### 공통 상태 UI 사용처
+
+[EventLoadState](src/components/EventLoadState.tsx#L9-L14)는 조회를 기다릴 때 [Loading](src/components/Loading.tsx)을, 조회에 실패했을 때 [ErrorState](src/components/ErrorState.tsx)와 재시도 버튼을 표시한다. **조회가 성공했지만 보여 줄 항목이 없을 때**는 [EmptyState](src/components/EmptyState.tsx)가 화면에 맞는 안내를 표시한다.
+
+| 페이지 | EventLoadState 호출 위치 | 조회 성공 후 빈 상태를 판단하는 기준 |
+|---|---|---|
+| 우리 일정 | [EventsPage 45~46행](src/pages/EventsPage.tsx#L45-L46) | [활성 일정이 없음](src/pages/EventsPage.tsx#L65)과 [선택한 날짜에만 일정이 없음](src/pages/EventsPage.tsx#L98-L103)을 구분한다. |
+| 일정 상세 | [EventDetailPage 19행](src/pages/EventDetailPage.tsx#L19) | [요청한 ID의 일정을 찾지 못했다.](src/pages/EventDetailPage.tsx#L45-L47) |
+| 일정 수정 | [EventEditPage 11행](src/pages/EventEditPage.tsx#L11) | [수정 가능한 활성 일정에 해당 ID가 없다.](src/pages/EventEditPage.tsx#L13-L19) |
+| 함께한 약속 | [RecordsPage 17행](src/pages/RecordsPage.tsx#L17) | [완료 기록과 취소 기록](src/pages/RecordsPage.tsx#L18-L24)을 따로 확인한다. |
+| 휴지통 | [TrashPage 15행](src/pages/TrashPage.tsx#L15) | [보관된 일정이 없다.](src/pages/TrashPage.tsx#L17) |
+
+우리 일정과 함께한 약속은 목록이 비면 [EventList가 EmptyState를 호출](src/components/EventList.tsx#L11-L12)한다. 활성 일정이 없어도 휴지통에는 일정이 있을 수 있으므로 각 화면이 필요한 목록을 확인한다.
+
 ### 라우팅부터 재렌더링까지
 
 주소를 보고 어떤 페이지를 표시할지 결정하는 것이 라우팅이다. 아래 경로들은 로그인과 공간 확인을 거친다. `:id` 자리에는 실제 일정 ID가 들어간다.
@@ -440,7 +492,7 @@ function send(change: Change) {
 
 첫 두 줄에서 사용자의 활성 공간을 찾고 같은 공간·일정·버전의 행을 잠근다. 이때 다른 요청은 같은 행을 변경하려면 기다려야 한다. 잠금을 얻은 뒤 공동 완료 상태를 확인하므로 두 사람이 거의 동시에 버튼을 눌러도 화면을 열었을 때의 판단만으로 휴지통 이동을 처리하지 않는다.
 
-**Soft Delete**는 현재 버전에 두 사람이 확인한 활성 일정을 event_action의 trash로 처리해 상태를 trashed로 바꾼다. 활성 목록과 완료 기록에서 빠지며 두 사람 모두 restore_event로 기존 확인을 유지한 채 복원할 수 있다. 영구 삭제와 자동 삭제는 없다. 과제에서 이 방식을 인정하는지는 평가자 확인이 남았다.
+이동 후에는 활성 목록과 완료 기록에서 빠진다. [휴지통 이동과 복원](#휴지통-이동과-복원)에서 버튼부터 서버 처리까지 따라갈 수 있다.
 
 ### 보너스 과제
 
@@ -514,3 +566,35 @@ export default function ProtectedRoute() {
 - [디자인 가이드 v1.1](docs/our-style.md)
 - [80시간 미션 계획](docs/mission-plan.md)
 - [검수 계획 T-01~T-50](docs/test-plan.md)
+
+## 개발 과정에서의 성찰 및 향후 발전 방향
+
+### 1. 부부 공동 일정 관리와 신뢰 형성
+
+우리약속은 단순한 일정 관리 프로그램을 넘어, 부부가 함께 약속하고 실천하며, 일정한 기간이 지난 후 함께한 일정을 돌아보면서 서로에 대한 신뢰를 쌓아가는 프로그램을 목표로 개발하였다.
+
+이러한 목적에 집중하다 보니 개발 과정에서는 부부만의 독립적인 일정 공간을 보장하고, 다른 사람이 해당 공간에 접근하지 못하도록 하는 개인정보 보호와 데이터 접근 제어를 중요하게 다루었다.
+
+### 2. 공동 일정과 개인 일정에 대한 재고
+
+개발을 진행하면서 일정이라는 것이 반드시 부부의 공동 일정만으로 구성되는 것은 아니라는 점을 깨달았다.
+
+부부라 하더라도 각자의 삶과 개인적인 영역이 존재하며, 상대방과 공유해야 할 개인 일정도 있지만 자신만 알고 싶은 개인 일정도 있을 수 있다. 초기 개발 과정에서는 이러한 개인의 독립성과 일정 관리의 다양성을 충분히 고려하지 못하였다.
+
+향후에는 일정을 다음과 같이 구분하여 프로그램의 활용도를 높이고자 한다.
+
+- **공동 일정:** 부부가 함께 계획하고 실천하며 완료를 확인하는 일정
+- **공유 개인 일정:** 개인의 일정이지만 상대방도 알 필요가 있어 공유하는 일정
+- **비공개 개인 일정:** 일정의 소유자만 조회하고 관리할 수 있는 일정
+
+비공개 개인 일정은 단순히 화면에서 숨기는 것이 아니라 데이터베이스 차원에서도 접근 권한을 분리하도록 설계할 필요가 있다.
+
+### 3. 향후 발전 방향
+
+앞으로 실제 부부가 프로그램을 사용하면서 느끼는 불편함과 필요성을 바탕으로 기능을 개선하고자 한다.
+
+특히 부부 공동체의 신뢰 형성과 개인의 독립성 및 자기결정권이 조화를 이루도록 발전시켜 나갈 것이다.
+
+우리약속이 서로의 일상을 감시하거나 통제하는 도구가 아니라, 서로를 존중하면서 함께한 시간을 기억하고 감사하는 도구가 되기를 기대한다.
+
+위의 개인 일정 관리 기능은 현재 구현된 기능이 아니며, 실제 사용 경험을 바탕으로 검토할 향후 개발 과제이다.
