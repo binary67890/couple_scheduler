@@ -1,17 +1,13 @@
 import { useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { useAuth } from '../features/auth/context'
 import { supabase } from '../lib/supabase'
 
 export default function ConnectPage() {
   const { session, space, refresh } = useAuth()
-  const { hash } = useLocation()
-  const navigate = useNavigate()
-  const token = new URLSearchParams(hash.slice(1)).get('invite')
+  const { state } = useLocation()
   const [recipient, setRecipient] = useState('')
   const [link, setLink] = useState('')
-  const [preview, setPreview] = useState<{ token: string, id: string }>()
-  const [declined, setDeclined] = useState<string>()
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -40,55 +36,30 @@ export default function ConnectPage() {
     setLink(location.origin + '/connect#invite=' + data)
   }
 
-  async function respond(accept: boolean | null) {
-    if (!token) return
-    const { data, error } = await supabase.rpc('respond_invite', { token, accept })
-    if (error || !data) throw error
-    if (accept === null) setPreview({ token, id: data })
-    else if (accept) {
-      navigate('/connect', { replace: true })
-      refresh()
-    } else {
-      setDeclined(token)
-      setPreview(undefined)
-      setMessage('초대를 거절했어요. 공간에는 참여하지 않았어요.')
-    }
-  }
-
   return (
     <>
       <h1>부부 공간 연결</h1>
+      {state?.user === session?.user.id && state?.accepted === Boolean(space) && (
+        <p role="status">{space ? "부부 공간에 연결됐어요." : "초대를 거절했어요. 공간에는 참여하지 않았어요."}</p>
+      )}
       <div className="account-form">
         {space ? <>
           <p>내 공간 ID <code>{space.id}</code></p>
           <Link to="/events">우리 일정 보기</Link>
-          {token ? <>
-            <p role="status">이미 공간에 속해 있어 초대를 수락할 수 없어요. 상대방과 공간 ID를 비교해 주세요.</p>
-            <Link to="/connect">연결 화면으로 돌아가기</Link>
-          </> : <>
-            <p>혼자 있는 공간에서만 초대할 수 있어요. 링크는 만든 뒤 24시간 동안 한 번만 사용할 수 있어요.</p>
-            <form className="account-form" onSubmit={e => { e.preventDefault(); void run(issue) }}>
-              <p>이메일은 초대받을 계정을 확인하는 데만 사용해요. 이메일은 발송하지 않아요.</p>
-              <label>상대방의 로그인 이메일
-                <input className="text-field" type="email" required maxLength={254} disabled={busy}
-                  autoCapitalize="none" autoComplete="off" spellCheck={false}
-                  value={recipient} onChange={e => { setRecipient(e.target.value); setLink(''); setMessage('') }} />
-              </label>
-              <button disabled={busy} className="button-primary">한 번만 쓸 수 있는 초대 링크 만들기</button>
-            </form>
-            {link && <InviteLink key={link} link={link} />}
-          </>}
+          <p>혼자 있는 공간에서만 초대할 수 있어요. 링크는 만든 뒤 24시간 동안 한 번만 사용할 수 있어요.</p>
+          <form className="account-form" onSubmit={e => { e.preventDefault(); void run(issue) }}>
+            <p>이메일은 초대받을 계정을 확인하는 데만 사용해요. 이메일은 발송하지 않아요.</p>
+            <label>상대방의 로그인 이메일
+              <input className="text-field" type="email" required maxLength={254} disabled={busy}
+                autoCapitalize="none" autoComplete="off" spellCheck={false}
+                value={recipient} onChange={e => { setRecipient(e.target.value); setLink(''); setMessage('') }} />
+            </label>
+            <button disabled={busy} className="button-primary">한 번만 쓸 수 있는 초대 링크 만들기</button>
+          </form>
+          {link && <InviteLink key={link} link={link} />}
           <p>서로 다른 공간을 만들었다면 새 공간을 만들지 마세요. 두 분이 일정을 확인하고 관리자에게 빈 공간의 소속 조정을 요청해 주세요. 일정은 자동으로 합쳐지지 않아요.</p>
-        </> : token ? <>
-          <p>상대방과 공간 ID를 확인한 후 참여 여부를 선택해 주세요.</p>
-          {declined !== token && (preview?.token === token ? <>
-            <p>초대받은 공간 ID <code>{preview.id}</code></p>
-            <button disabled={busy} className="button-primary" onClick={() => run(() => respond(true))}>초대 수락</button>
-            <button disabled={busy} className="text-field" onClick={() => run(() => respond(false))}>초대 거절</button>
-          </> : <button disabled={busy} className="button-primary" onClick={() => run(() => respond(null))}>초대 공간 확인</button>)}
-          <Link to="/connect">연결 화면으로 돌아가기</Link>
         </> : <>
-          <p>한 사람만 공간을 만들어 주세요. 초대받는 분은 새 공간을 만들지 말고 로그인 이메일을 상대방에게 알려 준 뒤 초대 링크를 열어 주세요.</p>
+          <p>한 사람만 공간을 만들어 주세요. 초대받는 분은 새 공간을 만들지 말고 로그인 이메일을 상대방에게 알려 준 뒤 초대 링크를 열어 주세요. 카카오톡에서 초대 안내가 보이지 않으면 원본 링크 전체를 복사해 브라우저에서 열어 주세요.</p>
           <button disabled={busy} className="button-primary" onClick={() => run(async () => {
             const { error } = await supabase.rpc('create_space')
             if (error) throw error

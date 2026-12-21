@@ -6,7 +6,7 @@ import EventConfirmations from '../components/EventConfirmations'
 import EventDateTime from '../components/EventDateTime'
 import EventActions from '../components/EventActions'
 import EventState from '../components/EventState'
-import { useCalendarData } from '../features/events/useCalendarData'
+import { useCalendarData } from '../hooks/useCalendarData'
 
 export default function EventDetailPage() {
   const { id } = useParams()
@@ -15,8 +15,8 @@ export default function EventDetailPage() {
   const fromRecords = params.get('from') === 'records'
   const search = fromRecords ? '?from=records' : calendar ? calendarSearch(calendar) : ''
   const fromTrash = params.get('from') === 'trash'
-  const { data: calendarData, refresh, loading } = useCalendarData()
-  if (!calendarData) return <EventLoadState loading={loading} onRetry={refresh} />
+  const { data: calendarData, refresh, status } = useCalendarData()
+  if (!calendarData) return <EventLoadState status={status} onRetry={refresh} />
 
   const data = [calendarData.items, calendarData.pending, calendarData.cancelled, calendarData.trash]
     .flat().find(item => item.event.id === id)

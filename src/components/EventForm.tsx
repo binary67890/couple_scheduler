@@ -2,7 +2,7 @@ import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { calendarSearch, readCalendarSearch } from '../features/calendar/calendarSearch'
 import { initialDraft, validateDraft, type EventDraft } from '../features/events/eventForm'
-import { useEventMutation } from '../features/events/useEventMutation'
+import { useEventMutation } from '../hooks/useEventMutation'
 import type { ScheduleEvent } from '../features/events/types'
 import { seoulDate } from '../lib/date'
 
