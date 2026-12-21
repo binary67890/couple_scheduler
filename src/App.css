@@ -411,6 +411,21 @@ main p {
   min-width: 0;
 }
 
+.login-password {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-sm);
+  min-width: 0;
+}
+
+.login-password label {
+  grid-column: 1 / -1;
+}
+
+.login-password button {
+  min-width: 5em;
+}
+
 .event-form {
   max-width: 38rem;
   container-type: inline-size;

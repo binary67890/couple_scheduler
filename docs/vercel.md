@@ -19,8 +19,9 @@
 
 ## 인증과 경로
 
-- 현재 로그인은 이메일과 비밀번호 방식이고 URL에서 세션을 읽지 않는다. 앱 내부의 로그인 후 복귀와 `/connect#invite=…`는 React Router가 처리한다. 현재 방식에는 별도 인증 콜백 등록이 필요 없다.
-- 향후 이메일 링크나 OAuth를 도입할 때만 실제 구현한 콜백의 전체 HTTPS 주소를 **Redirect URLs → Add URL**에 등록한다. 개발용은 실제 사용하는 로컬 주소와 포트를 지정한다. 전체 Vercel 도메인 와일드카드나 초대 토큰을 등록하지 않는다. [Supabase Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
+- 현재 로그인은 이메일과 비밀번호 방식이고 URL에서 세션을 읽지 않는다. 앱 내부의 로그인 후 복귀와 `/connect#invite=…`는 React Router가 처리한다. 일반 로그인은 별도 인증 콜백 등록이 필요 없다.
+- #49 비밀번호 재설정은 기본 Site URL의 HTTPS 홈으로 돌아온 PKCE 코드를 사용한다. 일반 로그인 세션과 분리된 `/recover`에서 처리한다. [메일 발송 조건과 검증](mobile-access.md)을 확인한다. 개인 메일로 테스트하기 전에 가상 계정과 수신 가능한 검수용 메일함으로 먼저 확인한다.
+- 향후 다른 콜백 주소나 OAuth를 도입할 때만 실제 구현한 콜백의 전체 HTTPS 주소를 **Redirect URLs → Add URL**에 등록한다. 개발용은 실제 사용하는 로컬 주소와 포트를 지정한다. 전체 Vercel 도메인 와일드카드나 초대 토큰을 등록하지 않는다. [Supabase Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
 - [Vercel의 Vite SPA 설정](https://vercel.com/docs/frameworks/frontend/vite)에 따라 정적 파일 외의 경로를 `/index.html`로 내부 연결한다. 주소창의 원래 경로를 유지해 BrowserRouter가 상세·수정·Not Found 화면을 선택한다.
 
 ## 공개 전후 확인

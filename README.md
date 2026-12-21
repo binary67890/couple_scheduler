@@ -41,6 +41,8 @@
 
 사진은 복원 전후로 볼 수 있는 상태를 보여 준다. 같은 일정의 복원 동작은 [검증 근거와 한계](docs/review-42.md#evidence-45)에서 이전 배포 검수와 격리 DB 테스트를 구분해 설명한다.
 
+[스마트폰 로그인·비밀번호 복구와 실사용 전 점검](docs/mobile-access.md)
+
 ## 로컬 실행
 
 저장소를 복제한 뒤 `package.json`과 `package-lock.json`이 있는 루트에서 Node.js와 npm을 사용한다. `.env.example`을 `.env.local`로 복사하고 가상 테스트 프로젝트의 URL과 Publishable Key를 입력한다. 기존 로컬 파일은 덮어쓰지 않는다. `VITE_SUPABASE_URL`과 `VITE_SUPABASE_PUBLISHABLE_KEY`만 연결에 사용한다. [DB 준비 안내](docs/supabase.md)에서 적용 이력을 먼저 확인한다. 기존 프로젝트의 적용 이력은 검수 계획 12·14·19장을 참고한다.
@@ -92,6 +94,7 @@ bash tests/database.test.sh
 |---|---|---|
 | `/` | HomePage | 공개 홈 |
 | `/login` | LoginPage | 이메일 로그인 후 요청한 보호 경로로 복귀 |
+| `/recover` | RecoveryPage | [main.tsx](src/main.tsx)에서 일반 세션과 분리해 메일 요청과 암호 재설정 처리 |
 | `/connect` | ConnectPage / InvitePage | 일반 연결은 로그인 필요. 초대 링크는 로그인 전 안내를 제공하고 본인이 수락을 선택하면 인증 후 서버에서 대상자를 검사 |
 | `/events` | EventsPage | 공간 구성원의 네 가지 달력과 선택일 목록 |
 | `/events/new` | EventCreatePage | 선택한 날짜로 등록 폼 열기 |
