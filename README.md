@@ -6,7 +6,7 @@
 
 ## 현재 구현 상태
 
-[사전평가 16개 항목 대조표와 배포 화면 증거](docs/review-42.md)
+[과제 목표 달성 및 핵심 구현 설명](#과제-목표-달성-및-핵심-구현-설명) · [사전평가 16개 항목 대조표와 배포 화면 증거](docs/review-42.md)
 
 [GitHub 저장소](https://github.com/binary67890/couple_scheduler) · [코디세이 미션 점검표](docs/mission-plan.md#mission-review) · [검증 이력](docs/test-plan.md#verification-34)
 
@@ -119,34 +119,279 @@ bash tests/database.test.sh
 | ErrorState | message, onRetry, retryLabel로 오류와 후속 동작 제공 | EventLoadState, EventActions |
 | EmptyState | message로 빈 결과 안내 | EventList, TrashPage |
 
-## React 동작을 코드로 따라가기
+## 과제 목표 달성 및 핵심 구현 설명
+
+일정을 하나 만들고 두 사람이 각자 완료를 확인하는 과정으로 React의 동작을 살펴본다. **렌더링**은 React가 현재 데이터로 화면에 무엇을 보여 줄지 계산하는 과정이다. 버튼을 누른 뒤에는 어떤 값이 바뀌고 어느 컴포넌트가 그 값을 읽는지 따라가면 된다.
+
+[컴포넌트 분리](#컴포넌트를-나눈-기준) · [상태와 입력](#입력과-제출) · [데이터 요청](#훅의-책임과-실행-시점) · [등록과 공동 완료](#라우팅부터-재렌더링까지) · [Supabase](#supabase와-삭제-정책) · [보너스](#보너스-과제)
+
+### 컴포넌트를 나눈 기준
+
+우리 일정과 함께한 약속에는 모두 일정 카드가 필요하다. 카드에 확인 상태를 표시하는 규칙을 한 곳에 두면 두 화면에서 같은 방식으로 보여 줄 수 있다. **페이지는 어떤 데이터를 보여 줄지**, **목록은 몇 개를 어떻게 배치할지**, **카드는 한 일정의 어떤 정보를 표시할지** 맡는다.
+
+[src/components/EventList.tsx · 11~22행](src/components/EventList.tsx#L11-L22)
+
+```tsx
+export default function EventList({ items, memberNames, emptyMessage, detailSearch }: EventListProps) {
+  if (!items.length) return <EmptyState message={emptyMessage} />
+
+  return (
+    <ul className="event-list">
+      {items.map(({ event, completion }) => (
+        <li key={event.id}>
+          <EventCard detailSearch={detailSearch} event={event} completion={completion} memberNames={memberNames} />
+        </li>
+      ))}
+    </ul>
+  )
+```
+
+[EventsPage](src/pages/EventsPage.tsx)는 선택일 일정을, [RecordsPage](src/pages/RecordsPage.tsx)는 완료 기록과 취소 기록을 각각 넘긴다. EventList는 항목이 없으면 부모가 지정한 문구를 보여 주고, 있으면 일정마다 [EventCard](src/components/EventCard.tsx)를 만든다. `key`로 일정 ID를 사용해 순서가 바뀌어도 React가 항목을 구별할 수 있다.
+
+### 입력과 제출
+
+**Props는 부모가 자식에게 전달하는 값이나 함수**다. **State는 컴포넌트가 다음 렌더링까지 기억하고 갱신하는 값**이다. 여러 화면이 공유하는지, 한 폼에서만 쓰는지에 따라 관리 위치를 정했다.
+
+| 값 | 관리 위치와 이유 |
+|---|---|
+| 수정 원본 `original` | [수정 페이지](src/pages/EventEditPage.tsx)가 조회해 폼에 props로 넘긴다. 등록 페이지에서는 생략한다. |
+| 편집값 `draft`, 제출 시도 `attempted` | [EventForm](src/components/EventForm.tsx)만 사용하므로 폼 안의 state에 둔다. 원본과 편집값을 구별해 저장에 실패해도 입력을 유지한다. |
+| 유효한 입력 `input`, 오류 `errors` | 현재 편집값과 원본으로 렌더링할 때마다 계산한다. 따로 저장하면 입력과 오류가 어긋날 수 있다. |
+| 선택 날짜 | EventsPage가 주소의 검색 조건으로 관리한다. 상세에서 돌아올 때 선택한 날짜를 복원할 수 있다. |
+| 로그인 세션과 공간 | 여러 페이지가 읽으므로 AuthProvider 아래의 Context로 공유한다. |
+
+[src/components/EventForm.tsx · 9~18행](src/components/EventForm.tsx#L9-L18)
+
+```tsx
+export default function EventForm({ original }: { original?: ScheduleEvent }) {
+  const [params] = useSearchParams()
+  const calendar = readCalendarSearch(params)
+  const search = calendar ? calendarSearch(calendar) : params.get('from') === 'records' ? '?from=records' : ''
+  const back = original ? '/events/' + original.id + search : '/events' + search
+  const navigate = useNavigate()
+  const [draft, setDraft] = useState(() => initialDraft(calendar?.selectedDate ?? seoulDate(Date.now()), original))
+  const [attempted, setAttempted] = useState(false)
+  const { busy, error, submit } = useEventMutation()
+  const { input, errors } = validateDraft(draft, original)
+```
+
+**제목을 한 글자 바꾸면** 입력 이벤트가 아래의 `setDraft`를 호출한다. 이전 초안에서 해당 필드만 바꾸고, 다음 렌더링에서 `value`와 검증 결과가 함께 갱신된다. React 상태로 입력값을 관리하는 이런 방식을 제어 입력이라고 한다.
+
+[src/components/EventForm.tsx · 33~41행](src/components/EventForm.tsx#L33-L41)
+
+```tsx
+    const message = attempted && errors[name]
+    const props = {
+      id: name, name, className: 'text-field', value: draft[name],
+      'aria-invalid': !!message, 'aria-describedby': message ? name + '-error' : undefined,
+      onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const value = e.target.value
+        setDraft(previous => ({ ...previous, [name]: value }))
+      },
+    }
+```
+
+[validateDraft](src/features/events/eventForm.ts)는 앞뒤 공백을 제외한 제목 1~100자, 메모 최대 2,000자, 날짜 순서를 검사한다. 종일은 같은 날 끝나도 되고 시간 일정은 종료가 시작보다 늦어야 한다. 처음 제출하면 잘못된 필드에 오류를 연결하고 첫 오류로 포커스를 옮긴다. 유효하지 않으면 서버 호출을 생략한다. 제출 중에는 aria-busy와 disabled를 적용하고 훅의 pending으로 연속 제출을 막는다. 실패 시 입력을 유지하고 성공하면 반환된 id의 상세로 이동한다.
+
+[src/features/events/eventForm.ts · 55~65행](src/features/events/eventForm.ts#L55-L65)
+
+```ts
+export function validateDraft(draft: EventDraft, original?: ScheduleEvent): { errors: Errors, input?: EventInput } {
+  const errors: Errors = {}
+  const title = draft.title.trim()
+  const { startDate, endDate, allDay, startTime, endTime } = draft
+  if (!title || [...title].length > 100) errors.title = '제목은 앞뒤 공백을 제외하고 1~100자로 입력해 주세요.'
+  if ([...draft.memo].length > 2000) errors.memo = '메모는 2,000자 이내로 입력해 주세요.'
+  if (!isLocalDate(startDate)) errors.startDate = '시작 날짜를 확인해 주세요.'
+  if (!isLocalDate(endDate)) errors.endDate = '종료 날짜를 확인해 주세요.'
+  if (!errors.startDate && !errors.endDate && startDate > endDate) {
+    errors.endDate = '종료 날짜는 시작 날짜와 같거나 그 이후여야 해요.'
+  }
+```
+
+예를 들어 제목이 공백뿐이면 trim을 거친 뒤 빈 문자열이 된다. 이때 errors.title에 안내 문구를 넣는다. 폼은 제출을 시도한 뒤부터 해당 필드 아래에 문구를 보여 준다.
+
+**자식이 부모의 선택 날짜를 바꾸려면 어떻게 할까?** 부모가 날짜와 함께 `onSelect` 함수를 전달한다. 달력에서 날짜를 누르면 자식이 선택한 날짜를 인자로 그 함수를 호출한다. 부모의 `setCalendar`가 URL을 갱신하면 새 날짜와 일정 건수가 표시된다.
+
+[src/pages/EventsPage.tsx · 88~97행](src/pages/EventsPage.tsx#L88-L97)
+
+```tsx
+        <Calendar
+          calendar={calendar}
+          today={today}
+          items={data.items}
+          onSelect={date => setCalendar(selectCalendarDate(calendar, date))}
+        />
+      </section>
+      <h2 id="selected-events" tabIndex={-1} aria-live="polite">
+        선택한 날짜 · {dateLabel} ({selected.total}개)
+      </h2>
+```
 
 ### 훅의 책임과 실행 시점
 
 - [useCalendarData](src/hooks/useCalendarData.ts)는 목록·상세·수정·기록·휴지통의 공통 조회를 맡는다. 각 페이지가 따로 요청하면 사용자와 공간을 확인하거나 늦게 온 응답을 무시하는 처리가 빠질 수 있다. 훅이 한곳에서 검사하고 페이지는 필요한 목록을 고른다. 호출마다 상태는 독립적이다.
 - [useEventMutation](src/hooks/useEventMutation.ts)은 사용자가 제출할 때만 저장·확인·휴지통 이동 등의 RPC를 호출한다. 중복 요청 잠금과 오프라인·충돌 오류 처리를 공유한다. 조회 재시도와 저장을 분리해 재조회가 쓰기 요청을 반복하지 않도록 했다.
-- 조회의 `useEffect`는 첫 화면이 DOM에 반영된 뒤 실행된다. 이후 `[viewer, spaceId, refreshOnFocus, revision]` 중 하나가 바뀌면 기존 요청과 포커스 구독을 정리하고 다시 실행한다. 각각 계정, 공간, 창 복귀 시 재조회 여부, 수동 갱신 번호다. 같은 조건에서 입력만 바꾸면 재실행되지 않는다.
-- 창 복귀는 등록된 함수가 직접 재조회한다. 수정 페이지는 최초 버전과 입력을 지키려고 이 옵션을 끈다. 화면을 떠나면 요청을 중단하고, 같은 화면에서 겹친 요청은 마지막 응답만 반영한다.
 
-### 입력과 제출
+[src/hooks/useCalendarData.ts · 33~43행](src/hooks/useCalendarData.ts#L33-L43)
 
-[EventForm](src/components/EventForm.tsx)의 **props**인 `original`은 부모가 전달한 원본이다. **state**인 `draft`는 사용자가 편집하는 값이고 `attempted`는 제출을 시도했는지 기억한다. 입력의 value와 checked를 state에 연결하고 onChange에서 새 값을 저장한다. 원본은 그대로 두므로 충돌 시 입력과 원래 버전을 보존할 수 있다.
+```ts
+export function useCalendarData({ refreshOnFocus = true } = {}) {
+  const { session, space } = useAuth()
+  const viewer = session?.user.id
+  const spaceId = space?.id
+  const [data, setData] = useState<ReturnType<typeof prepare> | null>()
+  const [revision, setRevision] = useState(0)
 
-[validateDraft](src/features/events/eventForm.ts)는 앞뒤 공백을 제외한 제목 1~100자, 메모 최대 2,000자, 날짜 순서를 검사한다. 종일은 같은 날 끝나도 되고 시간 일정은 종료가 시작보다 늦어야 한다. 처음 제출하면 잘못된 필드에 오류를 연결하고 첫 오류로 포커스를 옮긴다. 유효하지 않으면 서버 호출을 생략한다. 제출 중에는 aria-busy와 disabled를 적용하고 훅의 pending으로 연속 제출을 막는다. 실패 시 입력을 유지하고 성공하면 반환된 id의 상세로 이동한다.
+  function refresh() {
+    setData(undefined)
+    setRevision(n => n + 1)
+  }
+```
+
+훅은 data와 revision만 상태로 기억한다. refresh를 부르면 이전 데이터를 비우고 갱신 번호를 올린다. 아래의 useEffect가 이 번호 변화를 감지해 요청을 시작한다.
+
+**언제 요청하는가?** 첫 렌더링 결과가 화면의 문서 구조(DOM)에 반영된 뒤 `useEffect`가 실행된다. 아래는 조회를 시작하고 응답을 검사하는 부분이다. RPC는 앱에서 서버의 데이터베이스 함수를 호출하는 방식이다.
+
+[src/hooks/useCalendarData.ts · 45~58행](src/hooks/useCalendarData.ts#L45-L58)
+
+```ts
+  useEffect(() => {
+    const controller = new AbortController()
+    let latest = 0
+    async function load() {
+      const request = ++latest
+      const { data, error } = await supabase.rpc('calendar_data')
+        .abortSignal(controller.signal).overrideTypes<Snapshot, { merge: false }>()
+      if (controller.signal.aborted || request !== latest) return
+      if (error || !data || !('viewer' in data) || data.viewer !== viewer || data.spaceId !== spaceId) {
+        setData(null)
+        return
+      }
+      setData(prepare(data))
+    }
+```
+
+늦게 끝난 과거 요청이 최신 일정을 덮어쓰지 않도록 요청 번호를 비교한다. 응답의 사용자와 공간이 현재 값과 달라도 데이터를 표시하지 않는다.
+
+[src/hooks/useCalendarData.ts · 59~65행](src/hooks/useCalendarData.ts#L59-L65)
+
+```ts
+    void load()
+    if (refreshOnFocus) window.addEventListener('focus', load)
+    return () => {
+      controller.abort()
+      window.removeEventListener('focus', load)
+    }
+  }, [viewer, spaceId, refreshOnFocus, revision])
+```
+
+마지막 줄의 배열이 **의존성 배열**이다. React는 다음 렌더링에서 각 값을 이전과 비교한다. 값 하나라도 바뀌면 이전 요청과 이벤트 등록을 정리한 후 다시 실행한다. 화면을 떠날 때도 정리한다.
+
+- `viewer`, `spaceId`는 누구의 어느 공간을 읽을지 결정한다.
+- `refreshOnFocus`는 창으로 돌아왔을 때 재조회할지 정한다. 창 복귀 시 등록된 `load`가 직접 실행된다. 수정 페이지는 편집 시작 버전을 보존하려고 이 옵션을 끈다.
+- `revision`은 다시 조회할 때 올리는 번호다. 저장 성공이나 재시도 후 `refresh()`가 번호를 올린다. 폼에 글자를 입력하는 것만으로는 이 네 값이 바뀌지 않는다.
+
+### 비동기 조회의 네 가지 상태
+
+[src/hooks/useCalendarData.ts · 67~71행](src/hooks/useCalendarData.ts#L67-L71)
+
+```ts
+  // 빈 목록도 정상 응답이다. 휴지통과 기록은 각 목록의 길이를 따로 확인한다.
+  if (data === undefined) return { data, refresh, status: 'loading' } as const
+  if (data === null) return { data, refresh, status: 'error' } as const
+  const status = data.items.length === 0 ? 'empty' : 'success'
+  return { data, refresh, status } as const
+```
+
+| 상태 | 판단 기준 | 사용자가 보는 화면 |
+|---|---|---|
+| 로딩 | 처음 조회하거나 수동 갱신해 data가 undefined | [EventLoadState](src/components/EventLoadState.tsx)가 Loading으로 진행 상황을 알린다. |
+| 실패 | 조회 오류나 응답 불일치로 data가 null | ErrorState가 원인을 확인하도록 안내하고 다시 시도 버튼으로 refresh를 호출한다. |
+| 빈 상태 | 정상 응답에 활성 일정이 0건 | EmptyState가 새 약속을 제안한다. 달력은 계속 선택할 수 있다. |
+| 성공 | 활성 일정이 1건 이상 | 달력과 목록을 표시한다. 선택한 날만 비어 있다면 그날의 빈 안내가 나온다. |
+
+예를 들어 모든 일정을 휴지통으로 옮기면 활성 일정은 0건이다. [휴지통](src/pages/TrashPage.tsx)은 `data.trash.length`를 따로 확인하므로 보관 중인 약속을 계속 보여 준다.
 
 ### 라우팅부터 재렌더링까지
+
+주소를 보고 어떤 페이지를 표시할지 결정하는 것이 라우팅이다. 아래 경로들은 로그인과 공간 확인을 거친다. `:id` 자리에는 실제 일정 ID가 들어간다.
+
+[src/App.tsx · 31~39행](src/App.tsx#L31-L39)
+
+```tsx
+        <Route element={<ProtectedRoute />}>
+          <Route path="events" element={<EventsPage />} />
+          <Route path="events/new" element={<EventCreatePage />} />
+          <Route path="events/:id" element={<EventDetailPage />} />
+          <Route path="events/:id/edit" element={<EventEditPage />} />
+          <Route path="records" element={<RecordsPage />} />
+          <Route path="trash" element={<TrashPage />} />
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+```
+
+#### 사례 1 · 일정 등록
+
+1. **경로와 컴포넌트** — 달력에서 ‘우리 일정 만들기’를 누르면 `/events/new`에 연결된 [EventCreatePage](src/pages/EventCreatePage.tsx)가 EventForm을 표시한다.
+2. **상태와 이벤트** — 선택일로 초안을 만들고 입력할 때마다 draft를 갱신한다. 저장을 누르면 아래 save가 브라우저의 기본 폼 제출을 막고 attempted를 켠다.
+3. **화면 변화** — 제목에 공백만 입력했다면 오류가 보이고 해당 칸으로 포커스가 이동한다. 유효하면 submit이 저장을 요청한다. 성공하면 반환된 ID로 상세 주소를 열어 저장한 내용을 다시 읽는다.
+
+[src/components/EventForm.tsx · 20~30행](src/components/EventForm.tsx#L20-L30)
+
+```tsx
+  async function save(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    setAttempted(true)
+    if (!input) {
+      const first = Object.keys(errors)[0]
+      e.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus()
+      return
+    }
+    const id = await submit({ kind: 'save', input, original })
+    if (id) navigate('/events/' + id + search, { replace: true })
+  }
+```
+
+#### 사례 2 · 두 사람의 공동 완료
 
 1. 카드의 상세 링크를 누르면 React Router가 `/events/:id`를 [EventDetailPage](src/pages/EventDetailPage.tsx)에 연결한다.
 2. 페이지는 조회 중 Loading을 표시한다. 응답이 오면 useParams로 읽은 id에 맞는 일정과 [EventActions](src/components/EventActions.tsx)를 렌더링한다.
 3. ‘나는 함께 마쳤어요’를 누르면 submit이 busy를 켜고 현재 버전과 확인 여부를 set_confirmation에 전달한다. 서버는 로그인한 본인의 확인만 처리한다.
-4. 성공하면 refresh가 revision을 올려 다시 조회한다. 새 데이터로 화면이 갱신되면 내 버튼은 ‘내 완료 확인 취소’로 바뀐다. 두 번째 확인이라면 휴지통 이동도 가능해진다.
+4. 성공하면 refresh가 revision을 올려 다시 조회한다. 새 데이터로 화면이 갱신되면 내 버튼은 ‘내 완료 확인 취소’로 바뀐다. 상대방이 이미 확인했다면 공동 완료가 되어 휴지통 이동도 가능해진다.
 
-| 다른 상태 변화 | 다시 그려지는 부분 |
-|---|---|
-| 달력 날짜 클릭 → onSelect → setParams | URL의 선택 날짜가 달라지고 선택일 목록과 건수가 바뀐다. |
-| 조회 시작 → 실패 → 다시 시도 | loading은 Loading, error는 ErrorState를 표시한다. 재시도하면 새 조회를 시작한다. |
-| 조회 성공 → 활성 일정 0건 또는 1건 이상 | empty는 EmptyState, success는 일정 목록을 표시한다. 휴지통과 기록은 각 목록 길이로 판단한다. |
-| 취소 요청 접수 | 요청자에게 철회, 상대방에게 동의와 거절을 보여 준다. |
+[src/components/EventActions.tsx · 29~37행](src/components/EventActions.tsx#L29-L37)
+
+```tsx
+      {/* 활성 일정에서는 내 확인만 바꾼다. 공동 완료 여부로 이동과 취소 요청을 구분한다. */}
+      {event.status === 'active' && mine && <>
+        <div className="home-actions">
+          <button className="button-primary" disabled={busy}
+            onClick={() => run({ kind: 'confirm', event, confirmed: !mine.confirmed })}>
+            {mine.confirmed ? '내 완료 확인 취소' : '나는 함께 마쳤어요'}
+          </button>
+          {!busy && <Link to={'edit' + search}>일정 수정하기</Link>}
+        </div>
+```
+
+`!mine.confirmed`는 자신의 확인 여부를 반대로 바꿔 요청한다. 조회가 끝나면 아래 함수가 확인한 구성원 수를 다시 계산한다.
+
+[src/features/events/completion.ts · 23~32행](src/features/events/completion.ts#L23-L32)
+
+```ts
+  const confirmed = new Set(
+    confirmations
+      .filter(row => event.status !== 'cancelled' && row.eventId === event.id && row.eventVersion === event.version &&
+        ids.has(row.userId))
+      .map(row => row.userId),
+  )
+  return {
+    status: confirmed.size === 2 ? 'complete' : confirmed.size === 1 ? 'partial' : 'none',
+    members: local.map(({ userId }) => ({ userId, confirmed: confirmed.has(userId) })),
+  }
+```
+
+**한 사람의 확인만으로 공동 완료가 되지 않는 이유**는 현재 버전에 확인한 구성원의 ID를 중복 없이 모으기 때문이다. 한 명이면 `partial`, 두 명이면 `complete`다. 실제 일정 내용을 수정하면 버전이 올라가 이전 확인은 계산에서 빠진다. [함께한 약속](src/pages/RecordsPage.tsx)은 활성 일정 중 공동 완료한 것만 완료 기록에 표시한다.
 
 ### Supabase와 삭제 정책
 
@@ -154,15 +399,96 @@ bash tests/database.test.sh
 
 [클라이언트](src/lib/supabase.ts)에 공개 설정을 연결하고 로그인 세션으로 활성 공간을 조회한다. calendar_data로 읽고 save_event로 등록·수정한다. 실제 검증에서 한 사람이 완료를 취소하는 순간 상대방이 휴지통으로 옮기면 먼저 본 화면의 조건이 달라졌다. [DB 함수](supabase/migrations/20261218020000_event_lifecycle.sql)가 같은 일정 행을 잠그고 조건을 다시 검사해 한 요청만 성공했다. [검수 계획 14장](docs/test-plan.md)에 동시 요청 결과가 있다.
 
+[src/hooks/useEventMutation.ts · 11~20행](src/hooks/useEventMutation.ts#L11-L20)
+
+```ts
+function send(change: Change) {
+  if (change.kind === 'save') return supabase.rpc('save_event', saveArguments(change.input, change.original))
+  const target = { p_id: change.event.id, expected: change.event.version }
+  if (change.kind === 'confirm') return supabase.rpc('set_confirmation', { ...target, confirmed: change.confirmed })
+  if (change.kind === 'restore') return supabase.rpc('restore_event', target)
+  return supabase.rpc('event_action', {
+    ...target, p_action: change.kind, p_request: change.event.request?.id ?? null,
+    p_reason: change.reason?.trim() || null,
+  })
+}
+```
+
+`send`는 사용자의 동작에 맞는 서버 함수를 고른다. 확인·복원 요청에 보내는 `expected`는 사용자가 보고 있던 일정 버전이다. 그 사이 다른 사람이 내용을 바꿨다면 서버가 오래된 버전의 요청을 거부한다. RLS는 계정에 따라 읽을 수 있는 데이터 행을 제한하고, 변경 함수는 소속 공간과 동작별 조건을 다시 확인한다.
+
+[supabase/migrations/20261218020000_event_lifecycle.sql · 62~75행](supabase/migrations/20261218020000_event_lifecycle.sql#L62-L75)
+
+```sql
+  select space_id into s from public.space_members where user_id=actor and is_active for share;
+  select * into e from public.events where space_id=s and id=p_id and version=expected for update;
+  if not found then raise exception 'unavailable'; end if;
+
+  if p_action='copy' and e.status='cancelled' then
+    return public.save_event(e.title,e.memo,e.all_day,e.start_date,e.end_date,e.starts_at,e.ends_at);
+  end if;
+
+  if p_action in ('trash','request') and e.status='active' then
+    perform from public.space_members where space_id=s and is_active for share;
+    select complete into completed from public.event_completion where space_id=s and id=p_id;
+    if p_action='trash' and completed then
+      update public.events set status='trashed',trashed_by=actor,trashed_at=clock_timestamp()
+        where id=p_id returning * into e;
+```
+
+첫 두 줄에서 사용자의 활성 공간을 찾고 같은 공간·일정·버전의 행을 잠근다. 이때 다른 요청은 같은 행을 변경하려면 기다려야 한다. 잠금을 얻은 뒤 공동 완료 상태를 확인하므로 두 사람이 거의 동시에 버튼을 눌러도 화면을 열었을 때의 판단만으로 휴지통 이동을 처리하지 않는다.
+
 **Soft Delete**는 현재 버전에 두 사람이 확인한 활성 일정을 event_action의 trash로 처리해 상태를 trashed로 바꾼다. 활성 목록과 완료 기록에서 빠지며 두 사람 모두 restore_event로 기존 확인을 유지한 채 복원할 수 있다. 영구 삭제와 자동 삭제는 없다. 과제에서 이 방식을 인정하는지는 평가자 확인이 남았다.
 
 ### 보너스 과제
 
-| 항목 | 구현 근거와 효과 |
-|---|---|
-| Context | [AuthProvider](src/features/auth/AuthProvider.tsx)가 세션과 공간을 공유한다. 사용자 ID가 바뀌면 SpaceProvider를 다시 만들어 이전 조회 상태를 분리한다. |
-| Memoization | [EventsPage](src/pages/EventsPage.tsx)의 useMemo는 data와 selectedDate가 같을 때 선택일 집계 결과를 재사용한다. 기간만 이동할 때의 중복 계산을 줄인다. |
-| Auth | [LoginPage](src/pages/LoginPage.tsx)의 비밀번호 인증과 [ProtectedRoute](src/components/ProtectedRoute.tsx)의 세션·공간 분기를 사용한다. 서버의 RLS와 RPC가 실제 조회·변경 권한을 검증한다. |
+#### Context · 여러 화면에서 로그인 상태 공유
+
+[src/features/auth/AuthProvider.tsx · 55~59행](src/features/auth/AuthProvider.tsx#L55-L59)
+
+```tsx
+  return (
+    <AuthContext.Provider value={{ session, space, failed, refresh }}>
+      {children}
+    </AuthContext.Provider>
+  )
+```
+
+[AuthProvider](src/features/auth/AuthProvider.tsx) 안의 SpaceProvider가 세션과 공간을 제공한다. 아래쪽의 메뉴와 보호 경로는 [useAuth](src/features/auth/context.ts)로 필요한 값을 읽는다. 중간 컴포넌트마다 같은 props를 전달할 필요가 없다. 사용자 ID가 바뀌면 SpaceProvider의 key가 바뀌어 이전 계정의 조회 상태가 남지 않는다.
+
+#### Memoization · 선택일 집계 재사용
+
+[src/pages/EventsPage.tsx · 21~28행](src/pages/EventsPage.tsx#L21-L28)
+
+```tsx
+  const [params, setParams] = useSearchParams()
+  const calendar = useMemo(() => readCalendarSearch(params), [params])
+  const selectedDate = calendar?.selectedDate
+  const selected = useMemo(() => data && selectedDate
+    ? getDateSummary(data.items, selectedDate) : null, [data, selectedDate])
+  function setCalendar(next: CalendarState) {
+    setParams(calendarSearch(next), { replace: true })
+  }
+```
+
+[EventsPage](src/pages/EventsPage.tsx)는 `useMemo`로 선택한 날짜의 일정과 건수를 계산한다. 조회 데이터와 선택 날짜가 같으면 다른 달로 이동해도 이전 집계 결과를 재사용할 수 있다. 새 조회 결과가 오거나 날짜를 다시 선택해 값이 달라지면 다시 계산한다. 이 최적화의 대상은 화면에 표시할 계산 결과다.
+
+#### Auth · 로그인과 보호 경로
+
+[src/components/ProtectedRoute.tsx · 7~15행](src/components/ProtectedRoute.tsx#L7-L15)
+
+```tsx
+export default function ProtectedRoute() {
+  const { session, space, failed, refresh } = useAuth()
+  const { pathname, search, hash } = useLocation()
+  if (session === null) return <Navigate replace to="/login" state={{ pathname, search, hash }} />
+  if (failed) return (
+    <ErrorState message="공간을 불러올 수 없어요. 데이터베이스 연결과 설정을 확인해 주세요." onRetry={refresh} />
+  )
+  if (!session || space === undefined) return <Loading message="연결을 확인하고 있어요." />
+  if (!space && !/^\/connect\/?$/.test(pathname)) return <Navigate replace to="/connect" />
+```
+
+[LoginPage](src/pages/LoginPage.tsx)의 `signInWithPassword`가 이메일과 비밀번호를 확인한다. [ProtectedRoute](src/components/ProtectedRoute.tsx)는 인증 상태를 아직 모르면 기다리고, 비로그인이 확인되면 원래 주소를 기억해 로그인으로 안내한다. 로그인했지만 공간이 없으면 연결 화면으로 보낸다. 주소를 직접 입력해도 일정 데이터를 조회하거나 변경하려면 서버의 권한 검사를 통과해야 한다.
 
 ## 핵심 규칙과 남은 작업
 
