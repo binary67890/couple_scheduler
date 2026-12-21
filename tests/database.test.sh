@@ -69,6 +69,22 @@ select 1/((select count(*)=0 from events) and (select count(*)=0 from event_comp
 select check_denied(format('select set_confirmation(%L,1,true)',:'e')),
  check_denied(format('select set_confirmation(%L,1,false)',:'e')),
  check_denied(format($$select save_event('changed',null,true,'2026-01-01','2026-01-02',null,null,%L,1)$$,:'e'));
+-- 두 가상 공간 모두에 일정이 있는 상태에서 반대 방향의 격리도 확인한다.
+begin;
+select save_event('second',null,true,'2026-01-01','2026-01-01',null,null) as second_event \gset
+select set_confirmation(:'second_event',1,true);
+select 1/(jsonb_array_length(calendar_data()->'events')=1
+ and calendar_data()->'events'->0->>'id'=:'second_event')::int;
+select set_config('request.jwt.claim.sub',md5('1'),true);
+select 1/((select count(*)=1 and bool_and(id=:'e') from events)
+ and (select count(*)=1 and bool_and(id=:'e') from event_completion)
+ and (select count(*)=1 and bool_and(event_id=:'e') from event_confirmations)
+ and jsonb_array_length(calendar_data()->'events')=1
+ and calendar_data()->'events'->0->>'id'=:'e')::int;
+select check_denied(format('select set_confirmation(%L,1,true)',:'second_event')),
+ check_denied(format($$select save_event('changed',null,true,'2026-01-01','2026-01-01',null,null,%L,1)$$,:'second_event'));
+rollback;
+
 select set_config('request.jwt.claim.sub',md5('5'),false);
 select respond_invite(:'reject',false);
 select check_denied(format('select respond_invite(%L,true)',:'reject'));
