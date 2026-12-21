@@ -6,7 +6,7 @@
 
 ## 현재 구현 상태
 
-[사전평가 16개 항목 대조표와 배포 캡처 계획](docs/review-42.md)
+[사전평가 16개 항목 대조표와 배포 화면 증거](docs/review-42.md)
 
 [GitHub 저장소](https://github.com/binary67890/couple_scheduler) · [코디세이 미션 점검표](docs/mission-plan.md#mission-review) · [검증 이력](docs/test-plan.md#verification-34)
 
@@ -28,6 +28,18 @@
 가상 계정 4개로 두 부부 공간을 연결하고 일정 등록·조회·수정, 공동 완료, 취소 합의, 휴지통 이동과 복원을 확인했다. 비로그인 접근과 다른 공간의 조회·변경은 차단됐다. [검수 계획 17장](docs/test-plan.md)과 [미션 점검표](docs/mission-plan.md)에 검증 범위와 남은 항목을 기록했다.
 
 [Vercel 배포 안내](docs/vercel.md)에서 GitHub 연결, 빌드 설정, Supabase 환경변수와 인증 URL을 확인한다. 루트의 `vercel.json`은 직접 URL로 접속해도 React Router가 경로를 처리하도록 한다.
+
+### 배포 화면 검증 자료 · 사전평가 #5
+
+[운영 홈 캡처](docs/screenshots/10-production-home.png)와 [일정 상세 캡처](docs/screenshots/09-production-event-detail.png)에서 배포 주소 `couple-scheduler-neon.vercel.app`을 확인할 수 있다. 개인 북마크와 일정 식별자를 가렸다.
+
+| 확인할 내용 | 2026년 12월 21일 테스트 화면 |
+|---|---|
+| 등록 입력과 조회 | [등록 폼](docs/screenshots/01-mobile-event-form.jpg) · [선택일 목록](docs/screenshots/03-desktop-event-list.png) · [상세](docs/screenshots/02-mobile-event-detail.jpg) |
+| 수정 내용 비교 | [PC 수정 폼](docs/screenshots/04-desktop-edit-form.png) · [모바일 상세](docs/screenshots/05-mobile-updated-detail.jpg) |
+| 휴지통과 공동 완료 | [이동 결과](docs/screenshots/06-mobile-trash.jpg) · [빈 휴지통](docs/screenshots/07-mobile-empty-trash.jpg) · [공동 완료 상세](docs/screenshots/08-desktop-completed-detail.png) |
+
+사진은 복원 전후로 볼 수 있는 상태를 보여 준다. 같은 일정의 복원 동작은 [검증 근거와 한계](docs/review-42.md#evidence-45)에서 이전 배포 검수와 격리 DB 테스트를 구분해 설명한다.
 
 ## 로컬 실행
 
