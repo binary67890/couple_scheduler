@@ -2,13 +2,13 @@ import EventLoadState from '../components/EventLoadState'
 import { Link, useParams } from 'react-router'
 import EventForm from '../components/EventForm'
 import EmptyState from '../components/EmptyState'
-import { useCalendarData } from '../features/events/useCalendarData'
+import { useCalendarData } from '../hooks/useCalendarData'
 
 export default function EventEditPage() {
   const { id } = useParams()
   // 편집 중 다른 사람이 저장해도 최초 버전과 입력값을 유지한다.
-  const { data, refresh, loading } = useCalendarData({ refreshOnFocus: false })
-  if (!data) return <EventLoadState loading={loading} onRetry={refresh} />
+  const { data, refresh, status } = useCalendarData({ refreshOnFocus: false })
+  if (!data) return <EventLoadState status={status} onRetry={refresh} />
 
   const original = data.items.find(item => item.event.id === id)?.event
 

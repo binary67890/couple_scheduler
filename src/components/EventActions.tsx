@@ -1,6 +1,8 @@
+import Loading from './Loading'
+import ErrorState from './ErrorState'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useEventMutation } from '../features/events/useEventMutation'
+import { useEventMutation } from '../hooks/useEventMutation'
 import type { EventCardProps } from './EventCard'
 
 interface Props extends Pick<EventCardProps, 'event' | 'completion'> {
@@ -24,6 +26,7 @@ export default function EventActions({ event, completion, viewer, search, refres
 
   return (
     <div className="event-actions" aria-busy={busy}>
+      {/* 활성 일정에서는 내 확인만 바꾼다. 공동 완료 여부로 이동과 취소 요청을 구분한다. */}
       {event.status === 'active' && mine && <>
         <div className="home-actions">
           <button className="button-primary" disabled={busy}
@@ -55,6 +58,7 @@ export default function EventActions({ event, completion, viewer, search, refres
             </details>
           </>}
       </>}
+      {/* 요청자는 철회하고 상대방은 동의하거나 거절한다. */}
       {event.status === 'cancellation_requested' && event.request && <>
         <p>취소 요청 중에는 일정 수정과 완료 확인을 잠시 쉬어요.</p>
         <div className="home-actions">
@@ -66,17 +70,15 @@ export default function EventActions({ event, completion, viewer, search, refres
             </>}
         </div>
       </>}
+      {/* 취소 기록은 새 일정으로 복사하고 휴지통 일정은 기존 확인을 유지해 복원한다. */}
       {event.status === 'cancelled' && <>
         <p>기존 취소 기록은 남고 새 일정은 완료 확인 없이 시작해요.</p>
         <button disabled={busy} className="button-primary" onClick={() => run({ kind: 'copy', event })}>새 일정으로 복사</button>
       </>}
       {event.status === 'trashed' &&
         <button disabled={busy} className="button-primary" onClick={() => run({ kind: 'restore', event })}>복원하기</button>}
-      {busy && <p role="status">저장 중…</p>}
-      {error && <div role="alert">
-        <p>{error}</p>
-        <button className="button-primary" onClick={refresh}>최신 일정 다시 보기</button>
-      </div>}
+      {busy && <Loading message="저장 중…" />}
+      {error && <ErrorState message={error} onRetry={refresh} retryLabel="최신 일정 다시 보기" />}
     </div>
   )
 }

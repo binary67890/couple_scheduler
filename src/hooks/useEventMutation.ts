@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { supabase } from '../../lib/supabase'
-import { saveArguments } from './eventForm'
-import type { EventInput, ScheduleEvent } from './types'
+import { supabase } from '../lib/supabase'
+import { saveArguments } from '../features/events/eventForm'
+import type { EventInput, ScheduleEvent } from '../features/events/types'
 
 type Change =
   | { kind: 'save', input: EventInput, original?: ScheduleEvent }

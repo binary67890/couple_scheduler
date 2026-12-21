@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { useAuth } from '../auth/context'
-import { supabase } from '../../lib/supabase'
-import { getCompletionSummary } from './completion'
-import { sortEventsByStart } from './eventQueries'
-import type { SpaceMember } from '../spaces/types'
-import type { EventConfirmation, ScheduleEvent } from './types'
+import { useAuth } from '../features/auth/context'
+import { supabase } from '../lib/supabase'
+import { getCompletionSummary } from '../features/events/completion'
+import { sortEventsByStart } from '../features/events/eventQueries'
+import type { SpaceMember } from '../features/spaces/types'
+import type { EventConfirmation, ScheduleEvent } from '../features/events/types'
 
 interface Snapshot {
   viewer: string
@@ -64,5 +64,9 @@ export function useCalendarData({ refreshOnFocus = true } = {}) {
     }
   }, [viewer, spaceId, refreshOnFocus, revision])
 
-  return { data, refresh, loading: data === undefined, empty: data?.items.length === 0 }
+  // 빈 목록도 정상 응답이다. 휴지통과 기록은 각 목록의 길이를 따로 확인한다.
+  if (data === undefined) return { data, refresh, status: 'loading' } as const
+  if (data === null) return { data, refresh, status: 'error' } as const
+  const status = data.items.length === 0 ? 'empty' : 'success'
+  return { data, refresh, status } as const
 }

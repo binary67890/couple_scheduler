@@ -14,10 +14,10 @@ import {
 } from '../features/calendar/calendarRange'
 import { getDateSummary } from '../features/calendar/calendarSummary'
 import { seoulDate } from '../lib/date'
-import { useCalendarData } from '../features/events/useCalendarData'
+import { useCalendarData } from '../hooks/useCalendarData'
 
 export default function EventsPage() {
-  const { data, refresh, loading, empty } = useCalendarData()
+  const { data, refresh, status } = useCalendarData()
   const [params, setParams] = useSearchParams()
   const calendar = useMemo(() => readCalendarSearch(params), [params])
   const selectedDate = calendar?.selectedDate
@@ -42,7 +42,8 @@ export default function EventsPage() {
     return <Navigate replace to={calendarSearch(initialCalendarState())} />
   }
 
-  if (!data || !selected) return <EventLoadState loading={loading} onRetry={refresh} />
+  if (!data) return <EventLoadState status={status} onRetry={refresh} />
+  if (!selected) return <EventLoadState status="error" onRetry={refresh} />
 
   const Calendar = {
     week: WeekCalendar, month: MonthCalendar, quarter: MultiMonthCalendar, year: MultiMonthCalendar,
@@ -61,7 +62,7 @@ export default function EventsPage() {
         <h2>취소 요청 중</h2>
         <EventList items={data.pending} memberNames={data.memberNames} detailSearch={detailSearch} emptyMessage="" />
       </>}
-      {empty && <EmptyState message="다음 약속을 함께 만들어 볼까요?" />}
+      {status === 'empty' && <EmptyState message="다음 약속을 함께 만들어 볼까요?" />}
       <section ref={calendarSection} tabIndex={-1} className="calendar" aria-label={viewLabel + ' 달력'}>
         <CalendarToolbar
           calendar={calendar}
